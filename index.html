@@ -705,6 +705,27 @@
   .drawing-tab:hover{background:var(--surface-hover);}
   .drawing-tab.active{background:var(--accent-soft);border-left-color:var(--accent);font-weight:600;}
   .drawing-tab .name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* 범례 글자 · 도면 합치기 · 붙여넣기 (2026-11-30) */
+  .legend-edit-row{display:grid;grid-template-columns:150px 1fr;gap:10px;align-items:center;margin-bottom:8px;}
+  .legend-edit-row .le-label{font-size:12.5px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;overflow:hidden;}
+  .legend-edit-row .le-dot{flex:0 0 10px;width:10px;height:10px;border-radius:50%;}
+  .legend-edit-row input{width:100%;box-sizing:border-box;}
+  .legend-edit-empty{font-size:12px;color:var(--muted);}
+  .merge-list{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+  .merge-item{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--gridline);border-radius:8px;background:transparent;color:var(--text-primary);cursor:pointer;min-height:36px;}
+  .merge-item.on{border-color:var(--accent);background:var(--accent-soft);font-weight:700;}
+  .merge-item .mi-ord{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--gridline);font-size:11px;}
+  .merge-item.on .mi-ord{background:var(--accent);color:#fff;}
+  .merge-item .mi-n{font-size:11px;color:var(--muted);font-weight:400;}
+  .merge-opts{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:10px;font-size:12.5px;}
+  .merge-preview{display:block;max-width:100%;border:1px solid var(--gridline);border-radius:6px;background:#fff;margin:0 auto;}
+  .merge-note{margin-top:8px;font-size:12px;color:var(--text-secondary);}
+  .paste-choices{display:flex;flex-direction:column;gap:8px;}
+  .paste-choices button{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;border:1px solid var(--gridline);border-radius:8px;background:transparent;color:var(--text-primary);cursor:pointer;text-align:left;}
+  .paste-choices button:hover{border-color:var(--accent);background:var(--accent-soft);}
+  .paste-choices button span{font-size:11.5px;color:var(--text-secondary);}
+  .paste-place-bar{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;
+    padding:8px 10px 8px 14px;border-radius:10px;background:var(--surface-1);border:1px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:12.5px;max-width:94vw;}
   .wm-panel{margin:6px 0 0 18px;display:flex;flex-direction:column;gap:6px;}
   .wm-panel input[type=text]{width:100%;box-sizing:border-box;}
   .wm-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
@@ -1748,6 +1769,12 @@
           <button type="button" id="btnDuplicateOpen" class="dup-btn" title="현재 도면의 마킹을 다른 도면들에 그대로 복제합니다(같은 평면도가 동만 바뀌어 반복될 때 유용)"><svg class="icon"><use href="#i-archive"/></svg> 마킹 전체 복사</button>
           <button type="button" id="btnDuplicateNoMarkOpen" class="dup-btn" title="마킹은 빼고, 현재 도면에 직접 그린 선·글자만 다른 도면들에 복제합니다"><svg class="icon"><use href="#i-pencil"/></svg> 마킹 제외 복사</button>
         </div>
+        <!-- 도면 이미지 합치기·복사·붙여넣기 (2026-11-30) — 여러 도면을 한 장에 옮겨 놓고 작업 -->
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button type="button" id="btnMergeOpen" class="dup-btn" title="고른 도면 여러 장을 한 장의 새 도면으로 합칩니다(마킹·그린 선 포함)"><svg class="icon"><use href="#i-grid"/></svg> 도면 합치기</button>
+          <button type="button" id="btnDrawingCopy" class="dup-btn" title="지금 도면을 복사합니다 — 다른 도면 위에 붙여넣거나 옆·아래에 이어 붙일 수 있습니다(마킹·그린 선 포함)"><svg class="icon"><use href="#i-archive"/></svg> 도면 복사</button>
+        </div>
+        <button type="button" id="btnDrawingPaste" class="dup-btn" style="display:none;width:100%;margin-top:6px;" title="복사해 둔 도면을 붙여넣습니다"></button>
       </div>
 
       <div class="needs-drawing">
@@ -2384,6 +2411,7 @@
           <input type="checkbox" id="legendUsedOnlyToggle" />
           사용된 유형만
         </label>
+        <button type="button" class="tool" id="btnLegendEditOpen" style="margin:6px 0 0 18px;font-size:11.5px;padding:4px 9px;" title="지금 도면 범례의 제목(NOTE)과 줄마다 글자를 고칩니다. 도면마다 따로 저장되고, 결함 목록·엑셀의 유형 이름은 바뀌지 않습니다."><svg class="icon"><use href="#i-edit"/></svg> 범례 글자 고치기…</button>
         <label class="check-row" style="margin-top:6px;" title="끄면 PNG·PDF 저장과 인쇄 미리보기에서 현황사진 마킹(초록·주황)과 그 범례 줄을 뺍니다. 작업 화면과 엑셀·CSV 에는 그대로 남습니다.">
           <input type="checkbox" id="statusExportToggle" checked />
           현황사진 마킹 (초록·주황)
@@ -2447,6 +2475,83 @@
      규격을 A4/A3 비율에 맞춰 두는 이유는 내보내기의 용지(PAPER_SIZES_PT)와 비율이 같아야
      저장했을 때 위아래로 빈 띠가 생기지 않기 때문이다. -->
 <!-- 결함 정보 : 이 결함에 손으로 쓴 글씨와 카메라 메모를 한 번에 본다 -->
+<!-- 범례 글자 고치기 (2026-11-30) -->
+<div class="modal-backdrop" id="legendEditBackdrop" style="display:none;">
+  <div class="modal-panel" style="width:min(520px, 96vw);">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">범례 글자 고치기</div>
+        <div class="modal-sub" id="legendEditSub">이 도면의 범례에만 적용됩니다 · 비워 두면 기본 글자</div>
+      </div>
+      <button type="button" id="btnLegendEditClose" class="icon-btn" title="닫기"><svg class="icon icon-lg"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body" id="legendEditBody"></div>
+    <div class="modal-footer">
+      <button type="button" id="btnLegendEditReset" title="이 도면 범례의 고친 글자를 모두 기본으로">모두 기본으로</button>
+      <span style="flex:1"></span>
+      <button type="button" id="btnLegendEditCancel">취소</button>
+      <button type="button" class="primary" id="btnLegendEditApply">적용</button>
+    </div>
+  </div>
+</div>
+
+<!-- 도면 합치기 (2026-11-30) -->
+<div class="modal-backdrop" id="mergeBackdrop" style="display:none;">
+  <div class="modal-panel" style="width:min(620px, 96vw);">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">도면 합치기</div>
+        <div class="modal-sub">고른 도면을 한 장의 새 도면으로 합칩니다 — 마킹·그린 선·사진이 함께 옮겨지고, 원래 도면은 그대로 남습니다</div>
+      </div>
+      <button type="button" id="btnMergeClose" class="icon-btn" title="닫기"><svg class="icon icon-lg"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="merge-list" id="mergeList"></div>
+      <div class="merge-opts">
+        <label>배치
+          <select id="mergeLayout">
+            <option value="h">가로로 나란히</option>
+            <option value="v">세로로 쌓기</option>
+            <option value="g2">2열 격자</option>
+          </select>
+        </label>
+        <label class="check-row" title="켜면 가로 배치는 높이를, 세로·격자 배치는 폭을 맞춥니다. 끄면 원본 픽셀 크기 그대로 놓습니다."><input type="checkbox" id="mergeSameSize" checked /> 크기 맞춤</label>
+      </div>
+      <canvas id="mergePreview" class="merge-preview"></canvas>
+      <div class="merge-note" id="mergeNote"></div>
+    </div>
+    <div class="modal-footer">
+      <span style="flex:1"></span>
+      <button type="button" id="btnMergeCancel">취소</button>
+      <button type="button" class="primary" id="btnMergeRun">합치기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 도면 붙여넣기 (2026-11-30) -->
+<div class="modal-backdrop" id="pasteBackdrop" style="display:none;">
+  <div class="modal-panel" style="width:min(460px, 96vw);">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">도면 붙여넣기</div>
+        <div class="modal-sub" id="pasteSub"></div>
+      </div>
+      <button type="button" id="btnPasteClose" class="icon-btn" title="닫기"><svg class="icon icon-lg"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body paste-choices">
+      <button type="button" data-paste="place"><b>지금 도면 위에 놓기</b><span>끌어서 자리·크기를 맞춘 뒤 붙입니다(도면 밖으로 걸치면 도면이 그만큼 넓어집니다)</span></button>
+      <button type="button" data-paste="right"><b>오른쪽에 이어 붙이기</b><span>지금 도면 높이에 맞춰 오른쪽에 붙입니다</span></button>
+      <button type="button" data-paste="below"><b>아래에 이어 붙이기</b><span>지금 도면 폭에 맞춰 아래에 붙입니다</span></button>
+      <button type="button" data-paste="new"><b>새 도면으로</b><span>복사한 도면을 통째로 한 장 더 만듭니다(마킹 포함)</span></button>
+    </div>
+  </div>
+</div>
+<div id="pastePlaceBar" class="paste-place-bar" style="display:none;">
+  <span id="pastePlaceText"></span>
+  <button type="button" class="tool" id="btnPastePlaceCancel">취소</button>
+  <button type="button" class="primary" id="btnPastePlaceApply">붙이기</button>
+</div>
+
 <div class="modal-backdrop" id="markerInfoBackdrop" style="display:none;">
   <div class="modal-panel" id="markerInfoPanel" style="width:min(680px, 96vw);">
     <div class="modal-header">
@@ -2824,6 +2929,7 @@
         범례(NOTE) 크기 <span id="tbPreviewLegendScaleLabel">1.5</span>배
         <input type="range" id="tbPreviewLegendScaleSlider" min="1" max="12" step="0.5" value="1.5" style="width:140px;" />
       </label>
+      <button type="button" class="tool" id="btnTbPreviewLegendEdit" style="font-size:11px;padding:3px 8px;" title="이 도면 범례의 제목과 줄마다 글자를 고칩니다(범례를 두 번 눌러도 열립니다)"><svg class="icon"><use href="#i-edit"/></svg> 범례 글자</button>
       <!-- 이미지 크기: 도면마다 따로 저장되는 값(d.imgScale). 100%가 지금까지의 배치이고,
            100%를 넘기면 도면틀(도곽이 없으면 종이) 밖으로 나가는 만큼 잘린다. -->
       <label style="display:flex;align-items:center;gap:8px;font-size:11px;color:var(--text-secondary);" title="이 도면 이미지의 크기입니다(도면마다 따로 저장됩니다). 100%가 지금까지의 배치이고, 100%를 넘기면 도면틀(도곽이 없으면 종이) 밖으로 나가는 만큼 잘립니다. 도곽이 있든 없든 똑같이 적용됩니다.">
@@ -3759,7 +3865,7 @@
   // 배포할 때 아래 두 값을 손으로 갱신한다. APP_BUILD 는 service-worker.js 의 CACHE_VERSION 과
   // 같아야 한다(tests/test-1123d.mjs 가 대조). 「설정」 맨 아래와 결함 목록 아래에 보여, 폰에 새 버전이
   // 떴는지 사용자가 바로 확인할 수 있다(2026-11-23 — 예전 표기 "Ver 2.5 (2026-10-19)" 는 갱신이 멈춰 있었다).
-  const APP_BUILD = 'sc30';
+  const APP_BUILD = 'sc31';
   const APP_BUILD_DATE = '2026-11-30';
   // "미저장 변경사항이 있는가"를 매번 전체 스냅샷을 JSON.stringify해서 비교하면(특히 사진·도면
   // 이미지가 많을 때) beforeunload/자동저장 틱마다 무거운 직렬화가 반복된다. 대신 마커·도면·프로젝트
@@ -4156,6 +4262,25 @@
   // 없으면(한 번도 안 옮겼으면) 기본값인 우측 상단에 그린다. 화면 캔버스(줌 배율 적용된 w×h)든
   // PNG/PDF 내보내기 캔버스(항상 naturalW×naturalH 그대로)든 이 함수 하나가 그리므로, scale = w/naturalW
   // 하나만 캔버스마다 다르게 넘기면 미리보기와 실제 저장 결과가 항상 같은 상대적 위치·크기로 맞는다.
+  // 범례 글자 고치기(2026-11-30) — 도면마다 따로. d.legendTitle(기본 NOTE), d.legendLabels{유형 key: 글자}.
+  // 결함 목록·엑셀의 유형 이름은 그대로 두고 범례에 적히는 글자만 바꾼다.
+  function legendTitleFor(d){
+    const t = d && typeof d.legendTitle === 'string' ? d.legendTitle.trim() : '';
+    return t || 'NOTE';
+  }
+  function legendLabelFor(d, type){
+    const o = d && d.legendLabels && typeof d.legendLabels[type.key] === 'string' ? d.legendLabels[type.key].trim() : '';
+    return o || seriesLegendLabel(type);
+  }
+  function cleanLegendText(v, max){ return String(v == null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, max); }
+  function sanitizeLegendLabels(v){
+    if(!v || typeof v !== 'object') return null;
+    const out = {};
+    Object.keys(v).slice(0, 60).forEach(k=>{
+      if(typeof v[k] === 'string' && v[k].trim()) out[String(k).slice(0, 40)] = cleanLegendText(v[k], 60);
+    });
+    return Object.keys(out).length ? out : null;
+  }
   function seriesLegendLabel(type){
     if(type.legendLabel) return type.legendLabel;
     if(type.prefix){
@@ -4342,10 +4467,13 @@
     ctx.font = font;
     let maxTextW = 0;
     const labels = items.map(({type})=>{
-      const label = seriesLegendLabel(type);
+      const label = legendLabelFor(d, type);
       maxTextW = Math.max(maxTextW, ctx.measureText(label).width);
       return label;
     });
+    // 제목을 길게 고쳤으면(「범례」「결함 표시」…) 상자가 제목까지 담게 한다
+    ctx.font = titleFont;
+    maxTextW = Math.max(maxTextW, ctx.measureText(legendTitleFor(d)).width - swatchR*2 - 6*scale);
     ctx.restore();
     const boxW = Math.max(pad*2 + swatchR*2 + 6*scale + maxTextW, 70*scale);
     const boxH = padTop + titleH + items.length*rowH + pad*0.4;
@@ -4404,7 +4532,7 @@
     ctx.font = titleFont;
     ctx.fillStyle = '#1f1f1d';
     ctx.textAlign = 'left';
-    ctx.fillText('NOTE', x+pad, y+padTop+titleH/2);
+    ctx.fillText(legendTitleFor(d), x+pad, y+padTop+titleH/2);
     ctx.font = font;
     items.forEach(({type}, i)=>{
       const ry = y + padTop + titleH + i*rowH + rowH/2;
@@ -4918,6 +5046,7 @@
     if(gridViewMode) setGridView(false);
     if(sketchTextEditor) closeSketchTextEditor(true); // 입력 중이던 글자는 원래 도면에 확정하고 넘어간다
     pendingRectCreate = null; eraseCursorPt = null; pendingAction = null;
+    if(typeof pastePlace !== 'undefined' && pastePlace){ pastePlace = null; const pb = document.getElementById('pastePlaceBar'); if(pb) pb.style.display = 'none'; }
     activeDrawingId = id;
     selectedIds = new Set();
     clearSketchSelection(); // 고른 획 id는 그 도면 안에서만 뜻이 있다
@@ -7634,6 +7763,7 @@
     renderLeaderShapeToolbar();
     updateBranchButtonsUI();
     drawInteractionOverlay(ctx, w, h);
+    drawPastePlaceOverlay(ctx, w, h);
     drawCoordGuideOverlay(ctx, w, h);
   }
 
@@ -15823,6 +15953,8 @@
         nd.legendPct = (dd.legendPct && typeof dd.legendPct.x==='number' && typeof dd.legendPct.y==='number') ? dd.legendPct : null;
         nd.legendFramePct = (dd.legendFramePct && typeof dd.legendFramePct.x==='number' && typeof dd.legendFramePct.y==='number') ? dd.legendFramePct : null;
         nd.legendScale = (typeof dd.legendScale==='number' && dd.legendScale>0) ? dd.legendScale : null;
+        nd.legendTitle = typeof dd.legendTitle === 'string' ? cleanLegendText(dd.legendTitle, 40) : '';
+        nd.legendLabels = sanitizeLegendLabels(dd.legendLabels);
         nd.imgScale = (typeof dd.imgScale==='number' && dd.imgScale>0) ? clamp(dd.imgScale, IMG_SCALE_RANGE[0], IMG_SCALE_RANGE[1]) : null;
         nd.presetName = dd.presetName || nd.presetName; // 없으면 buildDrawingFromImage가 넣어둔 "지금 프리셋" 유지(구버전 파일 호환)
         nd.floor = typeof dd.floor === 'string' ? dd.floor.trim().slice(0, 40) : '';   // 도면의 층수(2026-11-19)
@@ -15858,7 +15990,7 @@
       iconSizeMult: iconSizeMult,
       seriesPresetName: activePresetName,
       seriesSnapshot: DEFECT_TYPES,
-      drawings: drawings.map(d=>({ id:d.id, name:d.name, surveyLocation:d.surveyLocation||'', floor:d.floor||'', imgSrc:d.imgSrc, markers:d.markers, sketch:d.sketch||[], isBlank:!!d.isBlank, legendPct:d.legendPct||null, legendFramePct:d.legendFramePct||null, legendScale:d.legendScale||null, imgScale:d.imgScale||null, presetName:d.presetName||null }))
+      drawings: drawings.map(d=>({ id:d.id, name:d.name, surveyLocation:d.surveyLocation||'', floor:d.floor||'', imgSrc:d.imgSrc, markers:d.markers, sketch:d.sketch||[], isBlank:!!d.isBlank, legendPct:d.legendPct||null, legendFramePct:d.legendFramePct||null, legendScale:d.legendScale||null, imgScale:d.imgScale||null, presetName:d.presetName||null, legendTitle:d.legendTitle||'', legendLabels:d.legendLabels||null }))
     };
   }
 
@@ -16605,12 +16737,17 @@
     }
     if((e.key==='Delete' || e.key==='Backspace') && selectedIds.size>0 && !isEditing && !justLeftEditable){ e.preventDefault(); deleteSelected(); return; }
     if(e.key==='Enter' && cropMode && cropRect && !isEditing){ e.preventDefault(); performCropApply(); return; }
+    if(e.key==='Enter' && pastePlace && !isEditing){ e.preventDefault(); applyPastePlace(); return; }
     if(e.key==='Escape'){
       // 창이 겹쳐 있으면 위에 있는 것부터 닫는다. 「표로 입력」은 내보내기 창 안의 버튼으로 열리므로
       // 항상 그 위에 뜬다 — 순서를 바꾸면 Esc가 아래쪽 창만 닫아, 위쪽 창이 갈 곳 없이 남는다.
       if(isTableInputOpen()){ e.preventDefault(); closeTableInputModal(); return; }
       if(isExportModalOpen()){ e.preventDefault(); closeExportModal(); return; }
       if(branchPlace){ e.preventDefault(); branchPlace = null; updateBranchButtonsUI(); updateModeHint(); return; }
+      if(isLegendEditOpen()){ e.preventDefault(); closeLegendEdit(); return; }
+      if(isMergeOpen()){ e.preventDefault(); closeMergeModal(); return; }
+      if(isPasteOpen()){ e.preventDefault(); closePasteModal(); return; }
+      if(pastePlace){ e.preventDefault(); cancelPastePlace(); return; }
       // 「모든 도면 자르기」 미리보기는 자르기 모드 위에 뜬다 — 자르기보다 먼저 닫아야 한다.
       if(isCropAllOpen()){ e.preventDefault(); closeCropAllModal(); return; }
       if(cropMode){ e.preventDefault(); exitCropMode(); return; }
@@ -16906,6 +17043,9 @@
     const d = getActiveDrawing(); if(!d) return;
     const p = canvasPointFromEvent(e);
 
+    // 복사한 도면을 지금 도면 위에 놓는 중 — 조각을 끌어 옮기거나 크기만 바꾼다
+    if(pastePlace && pastePlacePointerDown(d, p, e)) return;
+
     // 「+ 가지」를 누른 뒤 = 이번에 누르는 자리가 새 가지 인출선의 끝이다. 누른 채 끌면 이어서 맞춘다.
     if(branchPlace){
       const bm = d.markers.find(x=> x.id===branchPlace.markerId);
@@ -17194,6 +17334,7 @@
     const d = getActiveDrawing(); if(!d) return;
     const p = canvasPointFromEvent(e);
     if(coordGuideOn){ lastMouseCanvasPt = { x:p.x, y:p.y }; }
+    if(pastePlacePointerMove(p)) return;
 
     if(pendingAction.mode==='crop'){
       pendingAction.curX = p.x; pendingAction.curY = p.y;
@@ -18098,6 +18239,7 @@
         id: d.id, name: d.name, surveyLocation: d.surveyLocation||'', floor: d.floor||'', legendPct: d.legendPct||null,
         legendFramePct: d.legendFramePct||null, imgScale: d.imgScale||null,
         legendScale: d.legendScale||null, presetName: d.presetName||null,
+        legendTitle: d.legendTitle||'', legendLabels: d.legendLabels||null,
         // 그린 선은 벡터라 이 "가벼운 메타" 쪽에 실린다 — 30초 주기 자동저장에 그대로 따라오고,
         // 무거운 이미지 저장(imagesDirty)을 건드리지 않는다.
         sketch: d.sketch||[], isBlank: !!d.isBlank,
@@ -18473,6 +18615,438 @@
     });
   })();
 
+  // ---------- 범례 글자 고치기 창 (2026-11-30) ----------
+  function isLegendEditOpen(){ return document.getElementById('legendEditBackdrop').style.display !== 'none'; }
+  function openLegendEdit(){
+    const d = getActiveDrawing();
+    if(!d){ showToast('먼저 도면을 추가해주세요.'); return; }
+    const items = overlayLegendItems(d);
+    const body = document.getElementById('legendEditBody');
+    const row = (key, label, def, val)=> `<label class="legend-edit-row"><span class="le-label">${label}</span>`
+      + `<input type="text" data-le="${escapeAttr(key)}" maxlength="${key === '__title' ? 40 : 60}" placeholder="${escapeAttr(def)}" value="${escapeAttr(val)}" autocomplete="off"/></label>`;
+    let html = row('__title', '제목', 'NOTE', d.legendTitle || '');
+    if(!items.length) html += '<div class="legend-edit-empty">이 도면 범례에 나올 유형이 없습니다(마킹을 찍거나 「사용된 유형만」을 끄면 나옵니다).</div>';
+    items.forEach(({type})=>{
+      const swatch = `<span class="le-dot" style="background:${escapeAttr(type.color)}"></span>`;
+      html += row(type.key, swatch + escapeHTML(type.label), seriesLegendLabel(type), (d.legendLabels && d.legendLabels[type.key]) || '');
+    });
+    body.innerHTML = html;
+    document.getElementById('legendEditSub').textContent = `「${d.name}」 범례에만 적용됩니다 · 비워 두면 기본 글자`;
+    document.getElementById('legendEditBackdrop').style.display = 'flex';
+    setTimeout(()=>{ const f = body.querySelector('input'); if(f){ f.focus(); f.select(); } }, 30);
+  }
+  function closeLegendEdit(){ document.getElementById('legendEditBackdrop').style.display = 'none'; }
+  function applyLegendEdit(){
+    const d = getActiveDrawing(); if(!d){ closeLegendEdit(); return; }
+    const labels = Object.assign({}, d.legendLabels || {});
+    let title = d.legendTitle || '';
+    document.querySelectorAll('#legendEditBody [data-le]').forEach(inp=>{
+      const k = inp.dataset.le, v = cleanLegendText(inp.value, k === '__title' ? 40 : 60);
+      if(k === '__title') title = v;
+      else if(v) labels[k] = v; else delete labels[k];
+    });
+    d.legendTitle = title;
+    d.legendLabels = Object.keys(labels).length ? labels : null;
+    markDirty();
+    closeLegendEdit();
+    renderCanvas();
+    refreshTbPreviewIfOpen();
+    showToast('범례 글자를 고쳤습니다(이 도면만).');
+  }
+  document.getElementById('btnLegendEditOpen').addEventListener('click', openLegendEdit);
+  document.getElementById('btnTbPreviewLegendEdit').addEventListener('click', openLegendEdit);
+  document.getElementById('btnLegendEditClose').addEventListener('click', closeLegendEdit);
+  document.getElementById('btnLegendEditCancel').addEventListener('click', closeLegendEdit);
+  document.getElementById('btnLegendEditApply').addEventListener('click', applyLegendEdit);
+  document.getElementById('btnLegendEditReset').addEventListener('click', ()=>{
+    document.querySelectorAll('#legendEditBody [data-le]').forEach(inp=> inp.value = '');
+  });
+  document.getElementById('legendEditBody').addEventListener('keydown', e=>{
+    if(e.key === 'Enter'){ e.preventDefault(); applyLegendEdit(); }
+  });
+  // 작업 화면·미리보기에서 범례를 두 번 누르면 바로 고치기 창
+  document.getElementById('mainCanvas').addEventListener('dblclick', e=>{
+    const d = getActiveDrawing(); if(!d) return;
+    const p = canvasPointFromEvent(e);
+    if(hitTestLegendBox(d, p.x, p.y, false)){ e.preventDefault(); openLegendEdit(); }
+  });
+  (function(){
+    const pc = document.getElementById('tbPreviewCanvas');
+    if(!pc) return;
+    pc.addEventListener('dblclick', e=>{
+      const d = getActiveDrawing(); if(!d || !d.__tbLegendBox) return;
+      const r = pc.getBoundingClientRect();
+      const x = (e.clientX - r.left) * pc.width / r.width, y = (e.clientY - r.top) * pc.height / r.height;
+      const b = d.__tbLegendBox, ls = (pc.__layoutScale || 1);
+      const bx = b.x*ls, by = b.y*ls, bw = b.w*ls, bh = b.h*ls;
+      if(x >= bx && x <= bx+bw && y >= by && y <= by+bh){ e.preventDefault(); openLegendEdit(); }
+    });
+  })();
+
+  // ---------- 도면 합치기 · 복사 · 붙여넣기 (2026-11-30) ----------
+  // 사용자 요청 「도면 이미지를 한 장에 옮겨서 작업하고 싶어」. 여러 도면(조각)을 한 장의 그림으로 그리고,
+  // 마킹·그린 선을 그 그림 기준 %좌표로 옮긴다. 조각 하나 = { snap(도면 사본), x, y, k(배율) } — 출력 그림의
+  // 픽셀로 (x,y)에 원본을 k배로 놓는다. 자르기(cropDrawingTo)와 같은 규칙을 거꾸로 쓴 것이다 :
+  //   · 마킹 좌표는 출력 그림 대비 %, 범위 사각형도 같다. 각도는 그대로.
+  //   · 인출선 길이(lenMult·가지)는 「마커 반지름 배수」라 반지름이 출력 크기로 바뀌는 만큼 되맞춘다 —
+  //     그래야 화살표 끝(결함 자리)이 그림 위 같은 곳을 가리킨다.
+  //   · 그린 선 굵기·글자 크기는 「짧은 변 대비」라 같은 방식으로 되맞춘다.
+  const COMPOSE_MAX_SIDE = 8000;   // 합친 그림의 긴 변 상한(넘으면 통째로 줄인다 — 브라우저 캔버스·메모리 한계)
+  function snapshotDrawing(d){
+    return {
+      id: d.id, name: d.name, imgEl: d.imgEl, imgSrc: d.imgSrc, naturalW: d.naturalW, naturalH: d.naturalH,
+      presetName: d.presetName || null, floor: d.floor || '',
+      legendTitle: d.legendTitle || '', legendLabels: d.legendLabels ? Object.assign({}, d.legendLabels) : null,
+      markers: cloneMarkersForUndo(d.markers || []),
+      sketch: cloneSketchForUndo(d.sketch || []),
+    };
+  }
+  // keepIds : 붙여넣기 대상 도면 자신 — 마킹 id·고유번호를 그대로 둔다(사진 메모·연결이 끊기지 않게)
+  function composeItemsMapped(items, W, H){
+    const rOut = markerRadiusNatural({ naturalW: W, naturalH: H });
+    const shortOut = Math.max(1, Math.min(W, H));
+    const markers = [], sketch = [];
+    items.forEach(it=>{
+      const s = it.snap, k = it.k;
+      const sw = s.naturalW, sh = s.naturalH;
+      const fx = v=> (it.x + v/100*sw*k) / W * 100;
+      const fy = v=> (it.y + v/100*sh*k) / H * 100;
+      const lf = markerRadiusNatural(s) * k / rOut;
+      const sf = Math.min(sw, sh) * k / shortOut;
+      const idMap = new Map();
+      if(!it.keepIds) s.markers.forEach(m=> idMap.set(m.id, newMarkerIdPair()));
+      s.markers.forEach(m=>{
+        const out = Object.assign({}, m);
+        if(!it.keepIds){ const pair = idMap.get(m.id); out.id = pair.id; out.uid = pair.uid; }
+        if(Array.isArray(m.photos)) out.photos = m.photos.slice();
+        out.xPct = fx(m.xPct); out.yPct = fy(m.yPct);
+        if(getType(m.typeKey).endStyle === 'rect'){
+          out.rectXPct = fx(m.rectXPct||0); out.rectYPct = fy(m.rectYPct||0);
+          out.rectWPct = (m.rectWPct||0)/100*sw*k / W * 100;
+          out.rectHPct = (m.rectHPct||0)/100*sh*k / H * 100;
+        }
+        const lm = (typeof m.lenMult === 'number' && isFinite(m.lenMult) && m.lenMult > 0) ? m.lenMult : 1;
+        out.lenMult = lm * lf;
+        if(Array.isArray(m.branches)) out.branches = m.branches.map(b=> Object.assign({}, b, { lenMult: (b.lenMult||1) * lf }));
+        ['linkedDirId', 'linkedFromId'].forEach(f=>{
+          if(m[f] && !it.keepIds) out[f] = idMap.has(m[f]) ? idMap.get(m[f]).id : null;
+        });
+        markers.push(out);
+      });
+      s.sketch.forEach(st=>{
+        const o = Object.assign({}, st, {
+          id: it.keepIds ? st.id : newSketchId(),
+          pts: (st.pts||[]).map(q=> ({ x: fx(q.x), y: fy(q.y) })),
+          width: (st.width||1) * sf,
+        });
+        if(st.tool === 'text') o.fontSize = (st.fontSize||2.4) * sf;
+        sketch.push(o);
+      });
+    });
+    return { markers, sketch };
+  }
+  // items 의 x·y·k 는 아무 단위(배치 단위)로 줘도 된다 — 바깥 경계를 0 기준으로 옮기고, 긴 변이 상한을
+  // 넘으면 통째로 줄인 뒤 그림을 만든다. 돌려주는 것 : Promise<{ src, img, W, H, markers, sketch }>
+  function composeDrawingImage(items){
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    items.forEach(it=>{
+      minX = Math.min(minX, it.x); minY = Math.min(minY, it.y);
+      maxX = Math.max(maxX, it.x + it.snap.naturalW*it.k); maxY = Math.max(maxY, it.y + it.snap.naturalH*it.k);
+    });
+    const g = Math.min(1, COMPOSE_MAX_SIDE / Math.max(1, maxX-minX, maxY-minY));
+    const W = Math.max(1, Math.round((maxX-minX)*g)), H = Math.max(1, Math.round((maxY-minY)*g));
+    const placed = items.map(it=> Object.assign({}, it, { x:(it.x-minX)*g, y:(it.y-minY)*g, k: it.k*g }));
+    const off = document.createElement('canvas');
+    off.width = W; off.height = H;
+    const ctx = off.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H);
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    placed.forEach(it=>{
+      try{ ctx.drawImage(it.snap.imgEl, it.x, it.y, it.snap.naturalW*it.k, it.snap.naturalH*it.k); }catch(err){}
+    });
+    const mapped = composeItemsMapped(placed, W, H);
+    const src = off.toDataURL('image/png');
+    off.width = 1; off.height = 1;
+    return new Promise((resolve, reject)=>{
+      const img = new Image();
+      img.onload = ()=> resolve(Object.assign({ src, img, W, H, placed, shift:{ minX, minY, g } }, mapped));
+      img.onerror = ()=> reject(new Error('합친 그림을 만들지 못했습니다'));
+      img.src = src;
+    });
+  }
+  // 도면 하나를 합친 결과로 바꾼다(되돌리기 = 실행취소 한 번).
+  function applyComposeToDrawing(d, res){
+    pushImageUndo(d);
+    d.imgSrc = res.src; d.imgEl = res.img; d.naturalW = res.W; d.naturalH = res.H;
+    const fit = fitBaseSize(res.W, res.H); d.baseW = fit.baseW; d.baseH = fit.baseH;
+    d.markers = res.markers; d.sketch = res.sketch;
+    d.legendPct = null; d.legendFramePct = null;   // 그림 크기가 바뀌었으니 범례는 기본 자리로
+    renumberDrawingMarkers(d, { silent:true });
+    markImagesDirty();
+    selectedIds = new Set();
+    renderDrawingTabs(); renderCanvas(); renderTable();
+  }
+  function addComposedDrawing(res, name, base){
+    const nd = buildDrawingFromImage(res.img, res.src, name);
+    nd.markers = res.markers; nd.sketch = res.sketch;
+    if(base){
+      if(base.presetName) nd.presetName = base.presetName;
+      nd.floor = base.floor || '';
+      nd.legendTitle = base.legendTitle || ''; nd.legendLabels = base.legendLabels || null;
+    }
+    drawings.push(nd);
+    pushAddDrawingUndo(nd);
+    renumberDrawingMarkers(nd, { silent:true });
+    markImagesDirty();
+    setActiveDrawing(nd.id);
+    return nd;
+  }
+
+  // ── 도면 합치기 창 ──
+  let mergePick = [];   // 고른 도면 id (목록 순서대로 합친다)
+  function isMergeOpen(){ return document.getElementById('mergeBackdrop').style.display !== 'none'; }
+  function openMergeModal(){
+    const cands = drawings.filter(t=> t.imgEl && t.naturalW > 0);
+    if(cands.length < 2){ showToast('합칠 도면이 두 장 이상 있어야 합니다.'); return; }
+    const d = getActiveDrawing();
+    mergePick = d ? [d.id] : [];
+    const i = cands.findIndex(t=> d && t.id === d.id);
+    const next = cands[i + 1] || cands.find(t=> !d || t.id !== d.id);
+    if(next && mergePick.indexOf(next.id) < 0) mergePick.push(next.id);
+    renderMergeModal();
+    document.getElementById('mergeBackdrop').style.display = 'flex';
+  }
+  function closeMergeModal(){ document.getElementById('mergeBackdrop').style.display = 'none'; }
+  function renderMergeModal(){
+    const wrap = document.getElementById('mergeList');
+    const cands = drawings.filter(t=> t.imgEl && t.naturalW > 0);
+    wrap.innerHTML = '';
+    cands.forEach(t=>{
+      const n = mergePick.indexOf(t.id);
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'merge-item' + (n >= 0 ? ' on' : ''); b.dataset.id = t.id;
+      b.innerHTML = `<span class="mi-ord">${n >= 0 ? n+1 : ''}</span><span class="mi-name">${escapeHTML(t.name)}</span><span class="mi-n">마킹 ${t.markers.length}</span>`;
+      b.addEventListener('click', ()=>{
+        const i = mergePick.indexOf(t.id);
+        if(i >= 0) mergePick.splice(i, 1); else mergePick.push(t.id);
+        renderMergeModal();
+      });
+      wrap.appendChild(b);
+    });
+    const pv = document.getElementById('mergePreview');
+    const note = document.getElementById('mergeNote');
+    const run = document.getElementById('btnMergeRun');
+    run.disabled = mergePick.length < 2;
+    const its = mergeOrderedItems();
+    if(!its.length){ pv.width = 1; pv.height = 1; note.textContent = '합칠 도면을 두 장 이상 누르세요(누른 순서대로 놓입니다).'; return; }
+    let maxX = 0, maxY = 0;
+    its.forEach(it=>{ maxX = Math.max(maxX, it.x + it.snap.naturalW*it.k); maxY = Math.max(maxY, it.y + it.snap.naturalH*it.k); });
+    const PW = 540, sc = Math.min(PW/maxX, 220/maxY);
+    pv.width = Math.max(1, Math.round(maxX*sc)); pv.height = Math.max(1, Math.round(maxY*sc));
+    const c = pv.getContext('2d');
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, pv.width, pv.height);
+    its.forEach((it, i)=>{
+      const x = it.x*sc, y = it.y*sc, w = it.snap.naturalW*it.k*sc, h = it.snap.naturalH*it.k*sc;
+      try{ c.drawImage(it.snap.imgEl, x, y, w, h); }catch(err){}
+      c.strokeStyle = '#2a78d6'; c.lineWidth = 1; c.strokeRect(x+0.5, y+0.5, w-1, h-1);
+      c.fillStyle = '#2a78d6'; c.font = '700 12px system-ui, sans-serif'; c.textBaseline = 'top';
+      c.fillText(String(i+1), x+4, y+3);
+    });
+    const g = Math.min(1, COMPOSE_MAX_SIDE / Math.max(maxX, maxY));
+    const nm = its.reduce((a, it)=> a + it.snap.markers.length, 0);
+    note.innerHTML = `${its.length}장 · 합친 그림 <b>${Math.round(maxX*g)}×${Math.round(maxY*g)}px</b>${g < 1 ? ' (너무 커서 줄임)' : ''} · 마킹 ${nm}건이 함께 옮겨집니다`;
+  }
+  // 누른 순서대로 놓는다
+  function mergeOrderedItems(){
+    const layout = document.getElementById('mergeLayout').value, same = document.getElementById('mergeSameSize').checked;
+    const order = mergePick.map(id=> drawings.find(t=> t.id === id)).filter(t=> t && t.imgEl && t.naturalW > 0);
+    return mergeItemsForSnaps(order.map(snapshotDrawing), layout, same);
+  }
+  function mergeItemsForSnaps(snaps, layout, same){
+    const gapOf = v=> Math.round(v*0.03);
+    const items = [];
+    if(!snaps.length) return items;
+    if(layout === 'h'){
+      const Ht = Math.max(...snaps.map(s=> s.naturalH)), gap = gapOf(Ht);
+      let x = 0;
+      snaps.forEach(s=>{ const k = same ? Ht/s.naturalH : 1; items.push({ snap:s, x, y:0, k }); x += s.naturalW*k + gap; });
+    } else if(layout === 'v'){
+      const Wt = Math.max(...snaps.map(s=> s.naturalW)), gap = gapOf(Wt);
+      let y = 0;
+      snaps.forEach(s=>{ const k = same ? Wt/s.naturalW : 1; items.push({ snap:s, x:0, y, k }); y += s.naturalH*k + gap; });
+    } else {
+      const cw = Math.max(...snaps.map(s=> s.naturalW)), gap = gapOf(cw);
+      let y = 0;
+      for(let i = 0; i < snaps.length; i += 2){
+        let rowH = 0;
+        snaps.slice(i, i+2).forEach((s, j)=>{
+          const k = same ? cw/s.naturalW : 1;
+          items.push({ snap:s, x: j*(cw+gap), y, k });
+          rowH = Math.max(rowH, s.naturalH*k);
+        });
+        y += rowH + gap;
+      }
+    }
+    return items;
+  }
+  async function runMerge(){
+    const items = mergeOrderedItems();
+    if(items.length < 2){ showToast('합칠 도면을 두 장 이상 고르세요.'); return; }
+    closeMergeModal();
+    setExportProgressText('도면 합치는 중...');
+    try{
+      const res = await composeDrawingImage(items);
+      const base = items[0].snap;
+      const floors = Array.from(new Set(items.map(it=> it.snap.floor || '')));
+      const nd = addComposedDrawing(res, items.map(it=> it.snap.name).join(' + ').slice(0, 60), base);
+      if(floors.length !== 1) nd.floor = '';
+      renderDrawingTabs();
+      hideExportProgress();
+      showToast(`도면 ${items.length}장을 「${nd.name}」 한 장으로 합쳤습니다(${res.W}×${res.H}px, 마킹 ${res.markers.length}건). 원래 도면은 그대로 있습니다.`);
+    }catch(err){
+      hideExportProgress();
+      showToast('도면을 합치지 못했습니다. 도면 수를 줄여 다시 해 보세요.');
+    }
+  }
+  document.getElementById('btnMergeOpen').addEventListener('click', openMergeModal);
+  document.getElementById('btnMergeClose').addEventListener('click', closeMergeModal);
+  document.getElementById('btnMergeCancel').addEventListener('click', closeMergeModal);
+  document.getElementById('btnMergeRun').addEventListener('click', runMerge);
+  document.getElementById('mergeLayout').addEventListener('change', renderMergeModal);
+  document.getElementById('mergeSameSize').addEventListener('change', renderMergeModal);
+
+  // ── 도면 복사 · 붙여넣기 ──
+  var drawingClipboard = null;   // snapshotDrawing 결과 — 복사한 뒤 원본을 고치거나 지워도 복사한 때 모습 그대로
+  var pastePlace = null;         // { snap, x, y, k } — 「지금 도면 위에 놓기」 중 (도면 그림 픽셀 기준)
+  function copyActiveDrawing(){
+    const d = getActiveDrawing();
+    if(!d || !d.imgEl){ showToast('복사할 도면이 없습니다.'); return; }
+    drawingClipboard = snapshotDrawing(d);
+    updateDrawingPasteButton();
+    showToast(`「${d.name}」 도면을 복사했습니다(마킹 ${d.markers.length}건 포함) — 붙일 도면을 열고 「붙여넣기」를 누르세요.`);
+  }
+  function updateDrawingPasteButton(){
+    const b = document.getElementById('btnDrawingPaste');
+    if(!b) return;
+    b.style.display = drawingClipboard ? '' : 'none';
+    if(drawingClipboard) b.innerHTML = `<svg class="icon"><use href="#i-download"/></svg> 붙여넣기 : ${escapeHTML(drawingClipboard.name)}`;
+  }
+  function isPasteOpen(){ return document.getElementById('pasteBackdrop').style.display !== 'none'; }
+  function openPasteModal(){
+    if(!drawingClipboard){ showToast('먼저 「도면 복사」로 도면을 복사하세요.'); return; }
+    const d = getActiveDrawing();
+    if(!d){ pasteDrawingAs('new'); return; }
+    document.getElementById('pasteSub').textContent = `「${drawingClipboard.name}」 → 「${d.name}」`;
+    document.getElementById('pasteBackdrop').style.display = 'flex';
+  }
+  function closePasteModal(){ document.getElementById('pasteBackdrop').style.display = 'none'; }
+  async function pasteDrawingAs(mode){
+    closePasteModal();
+    const clip = drawingClipboard; if(!clip) return;
+    const d = getActiveDrawing();
+    if(mode === 'new' || !d){
+      const res = await composeDrawingImage([{ snap: clip, x:0, y:0, k:1 }]);
+      const nd = addComposedDrawing(res, clip.name + ' (복사)', clip);
+      showToast(`「${nd.name}」 도면을 새로 만들었습니다(마킹 ${nd.markers.length}건).`);
+      return;
+    }
+    if(mode === 'place'){ startPastePlace(d, clip); return; }
+    const base = { snap: snapshotDrawing(d), x:0, y:0, k:1, keepIds:true };
+    const gap = Math.round(Math.min(d.naturalW, d.naturalH)*0.03);
+    const piece = mode === 'right'
+      ? { snap: clip, x: d.naturalW + gap, y: 0, k: d.naturalH / clip.naturalH }
+      : { snap: clip, x: 0, y: d.naturalH + gap, k: d.naturalW / clip.naturalW };
+    try{
+      const res = await composeDrawingImage([base, piece]);
+      applyComposeToDrawing(d, res);
+      showToast(`「${clip.name}」을(를) ${mode === 'right' ? '오른쪽' : '아래'}에 붙였습니다 — 실행취소로 되돌릴 수 있습니다.`);
+    }catch(err){ showToast('붙여넣지 못했습니다.'); }
+  }
+  function startPastePlace(d, clip){
+    // 처음엔 도면의 45% 크기로 가운데에
+    const k = Math.min(d.naturalW*0.45/clip.naturalW, d.naturalH*0.45/clip.naturalH);
+    pastePlace = { snap: clip, k, x: (d.naturalW - clip.naturalW*k)/2, y: (d.naturalH - clip.naturalH*k)/2 };
+    document.getElementById('pastePlaceText').innerHTML = `<b>「${escapeHTML(clip.name)}」</b> 끌어서 자리 · 오른쪽 아래 모서리로 크기`;
+    document.getElementById('pastePlaceBar').style.display = 'flex';
+    renderMarkerLayer();
+  }
+  function cancelPastePlace(){
+    pastePlace = null;
+    document.getElementById('pastePlaceBar').style.display = 'none';
+    if(pendingAction && /^paste/.test(pendingAction.mode)) pendingAction = null;
+    renderMarkerLayer();
+  }
+  async function applyPastePlace(){
+    const d = getActiveDrawing(); const pp = pastePlace;
+    if(!d || !pp){ cancelPastePlace(); return; }
+    cancelPastePlace();
+    try{
+      const res = await composeDrawingImage([{ snap: snapshotDrawing(d), x:0, y:0, k:1, keepIds:true }, { snap: pp.snap, x: pp.x, y: pp.y, k: pp.k }]);
+      applyComposeToDrawing(d, res);
+      showToast(`「${pp.snap.name}」을(를) 붙였습니다(마킹 ${pp.snap.markers.length}건 함께) — 실행취소로 되돌릴 수 있습니다.`);
+    }catch(err){ showToast('붙여넣지 못했습니다.'); }
+  }
+  // 화면 캔버스 px ↔ 도면 그림 px
+  function pastePlaceRectCanvas(d, w){
+    const s = w / d.naturalW, pp = pastePlace;
+    return { x: pp.x*s, y: pp.y*s, w: pp.snap.naturalW*pp.k*s, h: pp.snap.naturalH*pp.k*s, s };
+  }
+  function pasteHandleSize(){ return 12 * (canvasDPR || 1); }
+  function drawPastePlaceOverlay(ctx, w, h){
+    const d = getActiveDrawing(); if(!d || !pastePlace) return;
+    const R = pastePlaceRectCanvas(d, w);
+    ctx.save();
+    ctx.globalAlpha = 0.88;
+    try{ ctx.drawImage(pastePlace.snap.imgEl, R.x, R.y, R.w, R.h); }catch(err){}
+    ctx.globalAlpha = 1;
+    // 붙일 조각의 마킹도 보이게(번호 없이 자리만)
+    const r = markerRadiusNatural(pastePlace.snap) * pastePlace.k * R.s;
+    pastePlace.snap.markers.forEach(m=>{
+      const t = getType(m.typeKey);
+      ctx.beginPath(); ctx.arc(R.x + m.xPct/100*R.w, R.y + m.yPct/100*R.h, Math.max(3, r*0.6), 0, Math.PI*2);
+      ctx.fillStyle = t.color || '#e00'; ctx.globalAlpha = 0.8; ctx.fill(); ctx.globalAlpha = 1;
+    });
+    ctx.strokeStyle = '#2a78d6'; ctx.lineWidth = 2*(canvasDPR||1); ctx.setLineDash([8,5]);
+    ctx.strokeRect(R.x, R.y, R.w, R.h);
+    ctx.setLineDash([]);
+    const hs = pasteHandleSize();
+    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#2a78d6';
+    ctx.fillRect(R.x+R.w-hs, R.y+R.h-hs, hs*2, hs*2); ctx.strokeRect(R.x+R.w-hs, R.y+R.h-hs, hs*2, hs*2);
+    ctx.restore();
+  }
+  // onPointerDown 에서 부른다 — 처리했으면 true
+  function pastePlacePointerDown(d, p, e){
+    if(!pastePlace) return false;
+    const canvas = document.getElementById('mainCanvas');
+    const R = pastePlaceRectCanvas(d, canvas.width);
+    const hs = pasteHandleSize() * (isTouchEvent(e) ? 2 : 1.3);
+    if(e && e.preventDefault) e.preventDefault();
+    if(Math.abs(p.x - (R.x+R.w)) <= hs && Math.abs(p.y - (R.y+R.h)) <= hs){
+      pendingAction = { mode:'pasteResize', startX:p.x, startY:p.y, k0: pastePlace.k, w0: R.w, s: R.s };
+    } else if(p.x >= R.x && p.x <= R.x+R.w && p.y >= R.y && p.y <= R.y+R.h){
+      pendingAction = { mode:'pasteMove', startX:p.x, startY:p.y, x0: pastePlace.x, y0: pastePlace.y, s: R.s };
+    }
+    return true;   // 놓는 동안에는 다른 동작(마킹 찍기 등)을 하지 않는다
+  }
+  function pastePlacePointerMove(p){
+    const a = pendingAction; if(!a || !pastePlace) return false;
+    if(a.mode === 'pasteMove'){
+      pastePlace.x = a.x0 + (p.x - a.startX)/a.s;
+      pastePlace.y = a.y0 + (p.y - a.startY)/a.s;
+    } else if(a.mode === 'pasteResize'){
+      const nw = Math.max(20, a.w0 + (p.x - a.startX));
+      pastePlace.k = a.k0 * nw / a.w0;
+    } else return false;
+    scheduleMarkerRender();
+    return true;
+  }
+  document.getElementById('btnDrawingCopy').addEventListener('click', copyActiveDrawing);
+  document.getElementById('btnDrawingPaste').addEventListener('click', openPasteModal);
+  document.getElementById('btnPasteClose').addEventListener('click', closePasteModal);
+  document.querySelectorAll('#pasteBackdrop [data-paste]').forEach(b=> b.addEventListener('click', ()=> pasteDrawingAs(b.dataset.paste)));
+  document.getElementById('btnPastePlaceCancel').addEventListener('click', cancelPastePlace);
+  document.getElementById('btnPastePlaceApply').addEventListener('click', applyPastePlace);
+
   // ---------- 브라우저 저장공간(IndexedDB 자동저장) 보호 ----------
   // navigator.storage.persist()는 "지속 저장소"를 요청한다 — 승인되면(브라우저/설치 상태에 따라
   // 자동 승인되기도 하고, 거절되기도 한다) 기기 저장공간이 부족할 때 브라우저가 다른 사이트 데이터부터
@@ -18530,6 +19104,12 @@
   // 검사(tests/*.mjs)가 도곽 치수와 저장 결과를 직접 확인할 수 있도록 필요한 것만 내어 둔다.
   // 다른 현장조사 앱의 __exDbg·__tiltDbg 와 같은 구실을 한다.
   window.__markerDbg = {
+    // 2026-11-30 2차 (tests/test-1130b.mjs)
+    t1130b: { openLegendEdit, applyLegendEdit, legendTitleFor, legendLabelFor, overlayLegendItems, openMergeModal, runMerge, mergeOrderedItems,
+      copyActiveDrawing, openPasteModal, pasteDrawingAs, startPastePlace, applyPastePlace, cancelPastePlace, composeDrawingImage, snapshotDrawing,
+      buildExportCanvasFor, markerRadiusFor, leaderGeomFor,
+      get mergePick(){ return mergePick; }, set mergePick(v){ mergePick = v; renderMergeModal(); },
+      get pastePlace(){ return pastePlace; }, get drawingClipboard(){ return drawingClipboard; } },
     // 2026-11-30 (tests/test-1130.mjs)
     t1130: { markerBranches, branchTipsFor, hitTestBranchHandle, hitTestMarker, startBranchPlace, removeLastBranch, rotateDrawing,
       setQuickTaxValue, pickQuickTax, inkReleaseForValue, inkShownInSheet, buildInkSheet, setDrawingFloor, drawWatermark, watermarkSettings,
