@@ -175,10 +175,11 @@ const gripBox = () => ev(`(()=>{const g=document.getElementById('floatBarGrip').
   return { gx:Math.round(g.left+g.width/2), gy:Math.round(g.top+g.height/2),
            bx:Math.round(b.left), by:Math.round(b.top) };})()`);
 const g0 = await gripBox();
-await drag(cdp, [{ x:g0.gx, y:g0.gy }, { x:g0.gx - 180, y:g0.gy - 220 }]);
+// 2026-11-30 : 바에 「+ 가지」「− 가지」가 들어가 넓어져 왼쪽 여유가 145px 쯤 — 도면 칸 밖으로는 안 나가므로 120px 만 끈다
+await drag(cdp, [{ x:g0.gx, y:g0.gy }, { x:g0.gx - 120, y:g0.gy - 220 }]);
 await sleep(300);
 const g1 = await gripBox();
-ok(Math.abs((g0.bx - g1.bx) - 180) <= 3 && Math.abs((g0.by - g1.by) - 220) <= 3,
+ok(Math.abs((g0.bx - g1.bx) - 120) <= 3 && Math.abs((g0.by - g1.by) - 220) <= 3,
    '손잡이를 끌면 바가 그만큼 따라온다', { 전:g0, 후:g1 });
 ok((await metrics()).canvasTop === base.canvasTop, '바를 옮겨도 도면은 움직이지 않는다');
 ok(await ev(`!!localStorage.getItem('defectMarkerFloatBarPos_v1')`), '옮긴 자리가 저장된다');

@@ -216,12 +216,16 @@
   /* 결함 목록 접기 — 마킹할 때는 접어서 도면을 최대한 넓게 쓰고, 내용을 채울 때만 편다.
      헤더의 "결함 목록" 버튼이 body.right-collapsed를 켜고 끈다(선택은 localStorage에 저장). */
   body.right-collapsed .sidebar.right,
-  body.right-collapsed .sidebar-resizer{display:none;}
+  body.right-collapsed #rightSidebarResizer{display:none;}
   /* 우측 사이드바 폭 조절 손잡이 — 마우스로 눌러 드래그하면 #rightSidebarResizer의 JS가 sidebar.right의
      width/flex-basis를 실시간으로 바꾼다. */
   .sidebar-resizer{width:6px;flex:0 0 6px;cursor:col-resize;background:transparent;position:relative;}
   .sidebar-resizer:hover, .sidebar-resizer.dragging{background:var(--accent-soft);}
   .sidebar-resizer::after{content:'';position:absolute;top:0;bottom:0;left:2px;width:2px;background:var(--gridline);}
+  /* 왼쪽(도면 목록) 폭 조절(2026-11-30) — 컴퓨터에서만. 폭은 body 의 --left-w 로 준다(인라인 width 를 쓰면
+     태블릿 서랍 폭 300px 을 덮어써 서랍이 틀어진다 — 오른쪽 목록에서 겪은 일). */
+  body:not(.layout-tablet) .sidebar.left{width:var(--left-w,210px);flex-basis:var(--left-w,210px);}
+  #leftSidebarResizer::after{left:2px;}
 
   /* ---------- 태블릿 전용 레이아웃 ----------
      JS가 화면 폭 1100px 이하에서 자동으로, 또는 상단 "태블릿 모드" 버튼으로 수동으로 body에
@@ -701,6 +705,16 @@
   .drawing-tab:hover{background:var(--surface-hover);}
   .drawing-tab.active{background:var(--accent-soft);border-left-color:var(--accent);font-weight:600;}
   .drawing-tab .name{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .wm-panel{margin:6px 0 0 18px;display:flex;flex-direction:column;gap:6px;}
+  .wm-panel input[type=text]{width:100%;box-sizing:border-box;}
+  .wm-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .wm-op{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--text-secondary);}
+  .wm-op input[type=range]{width:90px;}
+  .drawing-tab .dt-grip{flex:0 0 auto;margin-left:-6px;padding:2px 3px;color:var(--muted);cursor:grab;touch-action:none;
+    font-size:12px;letter-spacing:-3px;line-height:1;user-select:none;}
+  body.layout-tablet .drawing-tab .dt-grip{padding:8px 6px;font-size:14px;}
+  .drawing-tab.dragging{opacity:.85;outline:2px dashed var(--accent);outline-offset:-2px;cursor:grabbing;}
+  .drawing-tab.dragging .dt-grip{cursor:grabbing;}
   /* 도면의 층수 — 정해 두면 그 도면에 찍는 결함에 자동으로 들어간다 */
   .drawing-tab .dt-floor{flex:0 0 auto;min-height:26px;padding:2px 8px;border-radius:13px;border:1px dashed var(--gridline);
     background:transparent;color:var(--muted);font-size:11.5px;font-weight:500;}
@@ -1873,6 +1887,7 @@
         </div>
       </div>
     </aside>
+    <div class="sidebar-resizer" id="leftSidebarResizer" title="끌어서 도면 목록 폭 조절 (두 번 누르면 기본 폭)"></div>
 
     <!-- CENTER CANVAS -->
     <main class="canvas-area">
@@ -2030,6 +2045,11 @@
                 <button type="button" class="tool leader-shape-btn" data-leader-shape="straight" title="직선 — 배지에서 결함 위치까지 곧게 잇습니다(기본)">직선</button>
                 <button type="button" class="tool leader-shape-btn" data-leader-shape="elbow" title="ㄱ자 — 직각으로 한 번 꺾어 돌아갑니다. 이미 ㄱ자인 마커에 다시 누르면 꺾이는 방향(가로 먼저 ↔ 세로 먼저)이 바뀝니다">ㄱ자</button>
                 <button type="button" class="tool leader-shape-btn" data-leader-shape="u" title="ㄷ자 — 직각으로 두 번 꺾어 크게 돌아갑니다. 다시 누르면 꺾이는 방향이 바뀌고, 선택한 마커에 생기는 흰 네모 손잡이를 끌면 돌아가는 폭을 조절할 수 있습니다">ㄷ자</button>
+              </div>
+              <!-- 가지 인출선(2026-11-30) — 번호 하나가 두 곳 이상을 가리킬 때 -->
+              <div class="btn-group branch-btns">
+                <button type="button" class="tool" id="btnBranchAdd" title="가지 인출선 더하기 — 마킹을 고른 뒤 누르고, 이 번호가 더 가리킬 곳을 누르세요. 같은 번호에서 선이 하나 더 나갑니다">+ 가지</button>
+                <button type="button" class="tool" id="btnBranchRemove" title="고른 마킹의 마지막 가지 인출선을 뺍니다">− 가지</button>
               </div>
             </div>
             <!-- 앞뒤 순서 — 나중에 그린 선이 앞선 것을 덮을 때 쓴다. 「선택」 도구일 때만 나타난다
@@ -2368,6 +2388,21 @@
           <input type="checkbox" id="statusExportToggle" checked />
           현황사진 마킹 (초록·주황)
         </label>
+        <label class="check-row" style="margin-top:6px;" title="켜면 PNG·PDF 저장과 인쇄 미리보기에 글자 워터마크를 흐리게 겹쳐 넣습니다. 작업 화면·엑셀·CSV 에는 들어가지 않습니다.">
+          <input type="checkbox" id="watermarkToggle" />
+          워터마크
+        </label>
+        <div id="watermarkPanel" class="wm-panel" style="display:none;">
+          <input type="text" id="watermarkText" maxlength="60" placeholder="워터마크 글자 (예: 검토용)" autocomplete="off" />
+          <div class="wm-row">
+            <select id="watermarkMode" title="워터마크 모양">
+              <option value="tile">비스듬히 반복</option>
+              <option value="center">가운데 크게</option>
+              <option value="corner">오른쪽 아래 작게</option>
+            </select>
+            <label class="wm-op" title="진하기">진하기 <input type="range" id="watermarkOpacity" min="5" max="50" step="1" value="15" /> <span id="watermarkOpacityVal">15%</span></label>
+          </div>
+        </div>
         <button class="help-toggle" id="tbFieldsToggle" style="margin-top:10px;">표제란 입력 (도면틀에 들어갈 내용)</button>
         <div id="tbFieldsPanel" style="display:none;margin-top:8px;">
         <div class="tb-template-row">
@@ -3724,8 +3759,8 @@
   // 배포할 때 아래 두 값을 손으로 갱신한다. APP_BUILD 는 service-worker.js 의 CACHE_VERSION 과
   // 같아야 한다(tests/test-1123d.mjs 가 대조). 「설정」 맨 아래와 결함 목록 아래에 보여, 폰에 새 버전이
   // 떴는지 사용자가 바로 확인할 수 있다(2026-11-23 — 예전 표기 "Ver 2.5 (2026-10-19)" 는 갱신이 멈춰 있었다).
-  const APP_BUILD = 'sc29';
-  const APP_BUILD_DATE = '2026-11-27';
+  const APP_BUILD = 'sc30';
+  const APP_BUILD_DATE = '2026-11-30';
   // "미저장 변경사항이 있는가"를 매번 전체 스냅샷을 JSON.stringify해서 비교하면(특히 사진·도면
   // 이미지가 많을 때) beforeunload/자동저장 틱마다 무거운 직렬화가 반복된다. 대신 마커·도면·프로젝트
   // 정보를 실제로 바꾸는 지점에서 markDirty()/markImagesDirty()를 호출해 플래그만 세우고, 파일
@@ -4458,6 +4493,55 @@
     return { bx, by, tx, ty, len, pts: leaderPathPoints(m, bx, by, tx, ty) };
   }
 
+  // ---------- 가지 인출선 (2026-11-30) ----------
+  // 결함 하나(번호 하나)가 두 곳 이상을 가리켜야 할 때 — 같은 배지에서 곧은 인출선을 더 뽑는다.
+  // m.branches = [{ angle, lenMult }] : 본 인출선과 같은 약속(배지→끝 방향 각도, 기본 길이의 배수)이라
+  // 마커를 옮기면 함께 따라가고, 도면 90° 회전은 각도만 더하면 된다. 가지는 늘 직선이다.
+  // 배열은 제자리에서 고치지 않고 늘 새로 만든다(실행취소 기록·복사본과 참조를 나누지 않게).
+  function markerCanBranch(m){
+    if(!m || m.typeKey==='tilt_pos' || m.typeKey==='tilt_dir') return false;
+    const t = getType(m.typeKey);
+    return t.endStyle!=='rect' && t.endStyle!=='badge';
+  }
+  function markerBranches(m){
+    if(!m || !Array.isArray(m.branches) || !markerCanBranch(m)) return [];
+    return m.branches.filter(b=> b && isFinite(b.angle) && isFinite(b.lenMult) && b.lenMult>0);
+  }
+  function branchTipsFor(m, bx, by, r){
+    return markerBranches(m).map(b=>{
+      const len = r*2.6*leaderLenMult*b.lenMult, rad = b.angle*Math.PI/180;
+      return { x: bx + Math.cos(rad)*len, y: by + Math.sin(rad)*len };
+    });
+  }
+  function drawLeaderBranches(ctx, type, m, cx, cy, r){
+    const tips = branchTipsFor(m, cx, cy, r);
+    if(!tips.length) return;
+    const headLen = r*0.85, headAngle = 22*Math.PI/180;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = type.color; ctx.fillStyle = type.color;
+    ctx.lineWidth = Math.max(2, r*0.3);
+    tips.forEach(t=>{
+      const L = Math.hypot(t.x-cx, t.y-cy); if(L < 0.5) return;
+      const a = Math.atan2(t.y-cy, t.x-cx);
+      const pull = type.endStyle==='arrow' ? Math.min(headLen*0.6, Math.max(0, L-0.5)) : 0;
+      ctx.beginPath(); ctx.moveTo(cx, cy);
+      ctx.lineTo(t.x - Math.cos(a)*pull, t.y - Math.sin(a)*pull); ctx.stroke();
+      ctx.beginPath();
+      if(type.endStyle==='arrow'){
+        const a1 = a + Math.PI - headAngle, a2 = a + Math.PI + headAngle;
+        ctx.moveTo(t.x, t.y);
+        ctx.lineTo(t.x + Math.cos(a1)*headLen, t.y + Math.sin(a1)*headLen);
+        ctx.lineTo(t.x + Math.cos(a2)*headLen, t.y + Math.sin(a2)*headLen);
+        ctx.closePath();
+      } else {
+        ctx.arc(t.x, t.y, r*0.34, 0, Math.PI*2);
+      }
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
   // leader: 꺾임 정보를 가진 객체(보통 마커 m 자신). 없으면 예전처럼 직선으로 그린다 —
   // 미리보기처럼 아직 마커가 없는 자리에서도 그대로 부를 수 있게 마지막 인자로 두었다.
   function drawMarkerWithLeader(ctx, type, cx, cy, r, angleDeg, len, numberLabel, selected, numRot, leader){
@@ -4505,6 +4589,7 @@
       ctx.fill();
     }
     ctx.restore();
+    if(leader && leader.branches) drawLeaderBranches(ctx, type, leader, cx, cy, r);
     if(!type.noBadge) drawMarker(ctx, type, cx, cy, r, numberLabel, selected, numRot);
     return { tipX, tipY };
   }
@@ -4631,6 +4716,7 @@
       // 꺾인 인출선은 꺾이는 지점이 배지·끝점보다 바깥으로 나갈 수 있으므로 경로의 모든 꼭짓점을
       // 넣는다 — 그래야 러버밴드 선택("완전히 들어와야 선택")과 자르기 범위 판정이 어긋나지 않는다.
       leaderGeomFor(d, m, w, h, r).pts.slice(1).forEach(pt=> pts.push(pt));
+      branchTipsFor(m, badgeX, badgeY, r).forEach(pt=> pts.push(pt));
     }
     return pts;
   }
@@ -4738,7 +4824,8 @@
     drawings.forEach(d=>{
       const el = document.createElement('div');
       el.className = 'drawing-tab' + (d.id===activeDrawingId ? ' active':'');
-      el.innerHTML = `<span class="name">${escapeHTML(d.name)}</span>
+      el.dataset.id = d.id;
+      el.innerHTML = `<span class="dt-grip" data-act="grip" title="끌어서 도면 순서 바꾸기">⋮⋮</span><span class="name">${escapeHTML(d.name)}</span>
         <button type="button" class="dt-floor${d.floor ? ' set' : ''}" data-act="floor" title="이 도면의 층수 — 정해 두면 이 도면에 찍는 결함에 자동으로 들어갑니다">${escapeHTML(d.floor || '층 미정')}</button>
         <button class="icon-btn" data-act="rename" title="이름 변경"><svg class="icon"><use href="#i-edit"/></svg></button>
         <button class="icon-btn" data-act="del" title="삭제"><svg class="icon"><use href="#i-close"/></svg></button>`;
@@ -4747,6 +4834,7 @@
         // e.target이 버튼 자신이 아니라 안쪽 svg일 수 있음.
         const actBtn = e.target.closest && e.target.closest('[data-act]');
         const act = actBtn && actBtn.getAttribute('data-act');
+        if(act==='grip'){ e.stopPropagation(); return; }
         if(act==='floor'){
           e.stopPropagation();
           if(!locTax()){
@@ -4775,8 +4863,54 @@
         }
         setActiveDrawing(d.id);
       });
+      el.querySelector('.dt-grip').addEventListener('pointerdown', ev=> startDrawingTabDrag(ev, el));
       wrap.appendChild(el);
     });
+  }
+  // 도면 순서 바꾸기(2026-11-30) — 탭 왼쪽 ⋮⋮ 를 눌러 위아래로 끈다(마우스·손가락·펜 모두).
+  // 끄는 동안은 탭(DOM)만 옮기고, 놓을 때 그 순서로 drawings 를 다시 맞춘다. 번호는 도면마다 따로
+  // 매기므로 순서를 바꿔도 결함 번호는 그대로다. 저장·내보내기·전체 보기가 이 순서를 따른다.
+  function startDrawingTabDrag(ev, el){
+    if(ev.button !== undefined && ev.button !== 0) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const wrap = document.getElementById('drawingTabs');
+    const pid = ev.pointerId;
+    const before = drawings.map(x=> x.id).join('|');
+    el.classList.add('dragging');
+    document.body.style.userSelect = 'none';
+    const move = e=>{
+      if(e.pointerId !== pid) return;
+      e.preventDefault();
+      const y = e.clientY;
+      const others = Array.from(wrap.children).filter(c=> c !== el);
+      let target = null;
+      for(const c of others){
+        const r = c.getBoundingClientRect();
+        if(y < r.top + r.height/2){ target = c; break; }
+      }
+      if(target){ if(target !== el.nextSibling) wrap.insertBefore(el, target); }
+      else if(wrap.lastChild !== el) wrap.appendChild(el);
+    };
+    const end = e=>{
+      if(e.pointerId !== pid) return;
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', end);
+      window.removeEventListener('pointercancel', end);
+      el.classList.remove('dragging');
+      document.body.style.userSelect = '';
+      const order = Array.from(wrap.children).map(c=> c.dataset.id);
+      const after = order.join('|');
+      if(after === before) return;
+      const pos = new Map(order.map((id, i)=> [id, i]));
+      drawings.sort((a, b)=> (pos.has(a.id) ? pos.get(a.id) : 1e9) - (pos.has(b.id) ? pos.get(b.id) : 1e9));
+      markDirty();
+      renderDrawingTabs();
+      if(gridViewMode) renderThumbGrid();
+      showToast('도면 순서를 바꿨습니다.');
+    };
+    window.addEventListener('pointermove', move, { passive:false });
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
   }
 
   function setActiveDrawing(id){
@@ -4845,6 +4979,7 @@
     // 화면에 축소해 그리느라 늘린 픽셀은 어차피 버려지고, 끌어 옮기기 좌표만 번거로워진다.
     const off = useTitleBlock ? buildExportCanvasTitleBlock(d, { superSample:false })
                               : buildExportCanvasSimple(d, { superSample:false });
+    drawWatermark(off);
     canvasEl.width = off.width; canvasEl.height = off.height;
     canvasEl.getContext('2d').drawImage(off, 0, 0);
     // 범례를 끌어 옮기는 중이면 그 자리(mm)가 입력칸에 바로 비치게 한다 — 끌기와 입력칸이
@@ -7497,6 +7632,7 @@
     drawSketchSelectionOverlay(ctx, d, w, h);
     drawLeaderBendHandles(ctx, d, w, h);
     renderLeaderShapeToolbar();
+    updateBranchButtonsUI();
     drawInteractionOverlay(ctx, w, h);
     drawCoordGuideOverlay(ctx, w, h);
   }
@@ -7927,6 +8063,23 @@
         // 꺾인 인출선(ㄱ자·ㄷ자)도 어느 구간을 클릭하든 그 마커가 잡혀야 한다 — 경로 전체를 본다.
         const g = leaderGeomFor(d, m, w, h, r);
         if(pointToPolylineDist(x, y, g.pts) <= Math.max(6,r*0.3)) return m;
+        if(branchTipsFor(m, badgeX, badgeY, r).some(t=> pointToSegDist(x, y, badgeX, badgeY, t.x, t.y) <= Math.max(6,r*0.3))) return m;
+      }
+    }
+    return null;
+  }
+  // 가지 인출선 끝 손잡이 — 끌면 그 가지의 방향·길이가 바뀐다(본 인출선 끝 손잡이와 같은 조작).
+  function hitTestBranchHandle(d, x, y, isTouch){
+    const canvas = document.getElementById('mainCanvas');
+    const w = canvas.width, h = canvas.height;
+    const r = markerRadiusFor(d, w, h);
+    const touchMult = isTouch ? 1.75 : 1;
+    for(let i=d.markers.length-1;i>=0;i--){
+      const m = d.markers[i];
+      if(!m.branches) continue;
+      const tips = branchTipsFor(m, m.xPct/100*w, m.yPct/100*h, r);
+      for(let j=tips.length-1;j>=0;j--){
+        if(Math.hypot(x-tips[j].x, y-tips[j].y) <= Math.max(9, r*0.95)*touchMult) return { marker:m, idx:j };
       }
     }
     return null;
@@ -8095,6 +8248,7 @@
     return markers.map(m=>{
       const c = {...m};
       if(Array.isArray(m.photos)) c.photos = m.photos.slice();
+      if(Array.isArray(m.branches)) c.branches = m.branches.map(b=> Object.assign({}, b));
       return c;
     });
   }
@@ -8117,7 +8271,8 @@
     markDirty();
     // 「마킹 전체 복사」는 그린 선도 함께 옮길 수 있으므로 스케치까지 같은 항목에 싣는다 —
     // 안 그러면 실행취소가 마커만 되돌리고 복제된 선은 남아버린다.
-    undoStack.push({ type:'multiMarkers', entries: targetDrawings.map(d=>({ drawingId:d.id, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch) })) });
+    // 도면 층수(d.floor)도 함께 — 「도면 층 바꾸기」를 되돌리면 탭 표시도 돌아와야 한다(2026-11-30)
+    undoStack.push({ type:'multiMarkers', entries: targetDrawings.map(d=>({ drawingId:d.id, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), floor: d.floor||'' })) });
     if(undoStack.length>60) undoStack.shift();
     redoStack = [];
   }
@@ -8244,9 +8399,10 @@
       const redoEntries = [];
       last.entries.forEach(en=>{
         const d2 = drawings.find(x=>x.id===en.drawingId); if(!d2) return;
-        redoEntries.push({ drawingId:d2.id, markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch) });
+        redoEntries.push({ drawingId:d2.id, markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch), floor: d2.floor||'' });
         d2.markers = en.markers;
         if(en.sketch) d2.sketch = en.sketch;
+        if(typeof en.floor === 'string') d2.floor = en.floor;
       });
       if(redoEntries.length>0){
         redoStack.push({ type:'multiMarkers', entries: redoEntries });
@@ -8309,9 +8465,10 @@
       const undoEntries = [];
       next.entries.forEach(en=>{
         const d2 = drawings.find(x=>x.id===en.drawingId); if(!d2) return;
-        undoEntries.push({ drawingId:d2.id, markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch) });
+        undoEntries.push({ drawingId:d2.id, markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch), floor: d2.floor||'' });
         d2.markers = en.markers;
         if(en.sketch) d2.sketch = en.sketch;
+        if(typeof en.floor === 'string') d2.floor = en.floor;
       });
       if(undoEntries.length>0){
         undoStack.push({ type:'multiMarkers', entries: undoEntries });
@@ -8471,6 +8628,47 @@
       b.classList.toggle('active', b.getAttribute('data-leader-shape')===cur);
     });
   }
+  // ---------- 가지 인출선 단추 ----------
+  var branchPlace = null;   // { markerId } — 「+ 가지」를 누르고 끝 자리를 기다리는 중
+  function selectedBranchable(){
+    const d = getActiveDrawing();
+    return d ? d.markers.filter(m=> selectedIds.has(m.id) && markerCanBranch(m)) : [];
+  }
+  function updateBranchButtonsUI(){
+    const add = document.getElementById('btnBranchAdd'), rm = document.getElementById('btnBranchRemove');
+    if(add) add.classList.toggle('active', !!branchPlace);
+    if(rm){
+      const has = selectedBranchable().some(m=> markerBranches(m).length);
+      rm.disabled = !has;
+    }
+  }
+  function startBranchPlace(){
+    if(branchPlace){ branchPlace = null; updateBranchButtonsUI(); updateModeHint(); return; }
+    const list = selectedBranchable();
+    if(!list.length){
+      const d = getActiveDrawing();
+      const any = d && d.markers.some(m=> selectedIds.has(m.id));
+      showToast(any ? '이 마킹에는 가지를 붙일 수 없습니다(범위·배지·기울기 마킹 제외).' : '가지를 붙일 마킹을 먼저 누르세요(고른 뒤 「+ 가지」).');
+      return;
+    }
+    // 여럿 골랐으면 마지막으로 고른 것 하나에 붙인다
+    branchPlace = { markerId: list[list.length-1].id };
+    updateBranchButtonsUI();
+    updateModeHint();
+    showToast('이 번호가 더 가리킬 곳을 누르세요.');
+  }
+  function removeLastBranch(){
+    const list = selectedBranchable().filter(m=> markerBranches(m).length);
+    if(!list.length){ showToast('뺄 가지가 없습니다.'); return; }
+    pushUndo();
+    list.forEach(m=>{
+      const b = markerBranches(m).slice(0, -1);
+      if(b.length) m.branches = b; else delete m.branches;
+    });
+    markDirty();
+    renderCanvas();
+    updateBranchButtonsUI();
+  }
 
   // ---------- 범위(사각형) 마커 3클릭 생성: ①첫 코너 → ②반대쪽 코너 → ③번호 배지 위치 ----------
   function cancelRectCreate(){
@@ -8625,8 +8823,15 @@
   }
   function wireReportField(card, fieldKey, m){
     const el = card.querySelector(`[data-role="${fieldKey}"]`);
-    const onEdit = ()=>{
+    const onEdit = (ev)=>{
       markDirty(); m[fieldKey] = el.value; updateCardSearchIndex(card, m);
+      // 손으로 친 값·▼ 로 고른 값이 손글씨를 대신한다(확정될 때 한 번 — 치는 도중에는 그대로)
+      if(ev && ev.type === 'change' && m.ink && m.ink[fieldKey]){
+        const opts = comboOptsFor(fieldKey, { rptType: m.rptType, rptMember: m.rptMember }) || [];
+        const v = String(el.value||'').trim();
+        const picked = fieldKey === 'rptDefect' ? splitDefects(v).every(x=> opts.indexOf(x) >= 0) : opts.indexOf(v) >= 0;
+        inkReleaseForValue(m, fieldKey, el.value, v && picked ? 'pick' : 'manual');
+      }
       scheduleLegendRefresh();
     };
     el.addEventListener('input', onEdit);
@@ -9372,11 +9577,27 @@
   }
   // 단추로 고른 값 넣기. 손글씨 원본이 있으면 남기고 「목록에서 고름」으로 표시한다(필기 상자 ▼ 와 같다).
   function setQuickTaxValue(m, k, v){
-    if(m.ink && m.ink[k] && window.Ink && Ink.hasInk(m.ink[k])){
-      m.ink = Object.assign({}, m.ink, { [k]: Object.assign({}, m.ink[k], { st:'done', eng:'pick', text:v }) });
-      lastQuickInputInk[k] = m.ink[k];
-    }
+    inkReleaseForValue(m, k, v, 'pick');
+    if(m.ink && m.ink[k]) lastQuickInputInk[k] = m.ink[k]; else lastQuickInputInk[k] = null;
     applyQuickInputField(k, v, false);
+  }
+  // 손글씨가 있던 칸에 손글씨가 아닌 길(목록 단추·▼·자판)로 값이 들어왔을 때(2026-11-30 사용자 지적 :
+  // 이어받은 손글씨 결함을 단추로 다른 결함으로 바꿨는데 엑셀 「손글씨」 시트에 옛 글씨가 그대로 나왔다).
+  //  · 앞 결함에서 이어받은 글씨(carried) — 이 결함에서 쓴 것이 아니므로 이 칸에서 뺀다.
+  //  · 이 결함에서 직접 쓴 글씨 — 원본은 남기되 「목록에서 고름 / 직접 입력」으로 적어,
+  //    늦게 끝난 변환이 덮어쓰지 않고 엑셀 「손글씨」 시트에도 나오지 않게 한다(how='pick').
+  // 값이 글씨에서 바뀐 글자와 같으면 그대로 둔다.
+  function inkReleaseForValue(m, k, v, how){
+    const e = m && m.ink && m.ink[k];
+    if(!e || !window.Ink || !Ink.hasInk(e)) return;
+    v = String(v == null ? '' : v);
+    if(e.st === 'done' && String(e.text||'') === v && v) return;
+    if(e.carried){
+      const ink = Object.assign({}, m.ink); delete ink[k];
+      if(Object.keys(ink).length) m.ink = ink; else delete m.ink;
+      return;
+    }
+    m.ink = Object.assign({}, m.ink, { [k]: Object.assign({}, e, { st:'done', eng: how || 'manual', text: v }) });
   }
   function pickQuickTax(k, v){
     const m = quickInputMarker(); if(!m) return;
@@ -9767,6 +9988,8 @@
     const m = hit.m;
     const cur = m.ink && m.ink[it.k];
     if(!cur || Ink.inkHash(cur) !== Ink.inkHash(it.ink)) return null;
+    // 변환이 도는 사이 사람이 목록에서 고르거나 직접 친 칸 — 늦게 온 결과로 덮지 않는다
+    if(cur.st === 'done' && (cur.eng === 'pick' || cur.eng === 'manual') && it.ink.st !== 'done') return null;
     let next;
     if(!r){
       if(isInkNetworkError(err)) return null;                      // 대기로 두고 다음에 다시
@@ -10348,16 +10571,29 @@
   }
   function setDrawingFloor(d, v){
     v = String(v||'').trim();
+    const old = String(d.floor||'').trim();
+    if(v === old) return;
     pushMultiUndo([d]);
     d.floor = v;
-    // 층수가 빈 결함에만 넣는다 — 이미 다른 층을 적은 결함(계단실 도면 등)은 건드리지 않는다
-    let n = 0;
-    if(v) d.markers.forEach(m=>{ const fk = locKeysOf(m).floor; if(fk && !String(m[fk]||'').trim()){ m[fk] = v; n++; } });
+    // 층수가 빈 결함과, 예전 도면 층수가 그대로 들어 있는 결함(도면 층에서 받은 것)을 새 층으로 바꾼다.
+    // 그 밖의 층을 따로 적은 결함(계단실 도면 등)은 건드리지 않는다. 2026-11-30 사용자 지적 : 층을
+    // 바꿔도 처음 고른 층이 결함 목록에 계속 남았다(예전에는 빈 결함에만 넣었다).
+    let n = 0, moved = 0, cleared = 0;
+    d.markers.forEach(m=>{
+      const fk = locKeysOf(m).floor; if(!fk) return;
+      const cur = String(m[fk]||'').trim();
+      if(v && !cur){ m[fk] = v; n++; }
+      else if(old && cur === old){ m[fk] = v; if(v) moved++; else cleared++; }
+      else return;
+      if(m.ink && m.ink[fk]){ const ink = Object.assign({}, m.ink); delete ink[fk]; if(Object.keys(ink).length) m.ink = ink; else delete m.ink; }
+    });
+    if(FLOOR_KEYS.some(k=> lastCarryValues[k] === old) && old) FLOOR_KEYS.forEach(k=>{ if(lastCarryValues[k] === old) lastCarryValues[k] = v; });
     markDirty();
     renderDrawingTabs();
     if(d === getActiveDrawing()){ renderTable(); renderCanvas(); }
-    showToast(v ? `「${d.name}」 도면의 층수를 ${v}(으)로 정했습니다` + (n ? ` — 층수가 빈 결함 ${n}건에도 넣었습니다.` : '. 이제 이 도면에 찍는 결함에 자동으로 들어갑니다.')
-                : `「${d.name}」 도면의 층수를 정하지 않음으로 바꿨습니다(결함마다 고릅니다).`);
+    const extra = [moved ? `${old} → ${v} ${moved}건` : '', n ? `층수가 빈 결함 ${n}건` : '', cleared ? `${old} 결함 ${cleared}건 비움` : ''].filter(Boolean).join(', ');
+    showToast(v ? `「${d.name}」 도면의 층수를 ${v}(으)로 정했습니다` + (extra ? ` — ${extra}.` : '. 이제 이 도면에 찍는 결함에 자동으로 들어갑니다.')
+                : `「${d.name}」 도면의 층수를 정하지 않음으로 바꿨습니다(결함마다 고릅니다)` + (extra ? ` — ${extra}.` : '.'));
   }
   document.getElementById('btnCarryToggle').addEventListener('click', ()=>{
     const next = !isCarryOn();
@@ -11256,6 +11492,7 @@
     const hideAll = gridViewMode;
     const leader = document.getElementById('leaderShapeGroup');
     if(leader) leader.style.display = markerMode ? '' : 'none';
+    if(!markerMode && branchPlace){ branchPlace = null; updateBranchButtonsUI(); }
     const bar = document.getElementById('canvasFloatBar');
     // 「선택」은 그린 선을 골랐을 때만(색·굵기·순서를 바꿀 거리가 있을 때만) 바를 띄운다.
     const pickHasStrokes = sketchTool === 'pick' && selectedSketchIds.size > 0;
@@ -11421,6 +11658,11 @@
     if(!hint) return;
     // 자르기를 맨 앞에 둔다 — 자르기로 들어서면 다른 모드는 모두 꺼지므로 아래 갈래에 걸릴 일이 없고,
     // 그동안 마커 유형 안내가 떠 있으면 지금 무엇을 하는 중인지 화면 어디에도 적혀 있지 않게 된다.
+    if(branchPlace){
+      renderModeHint('<b>가지 인출선</b> — 이 번호가 <b>더 가리킬 곳</b>을 누르세요(누른 채 끌면 맞춰 집니다) · <b>Esc</b> 취소',
+        '가지 끝은 나중에도 끌어 옮길 수 있습니다 · 「− 가지」는 고른 마킹의 마지막 가지를 뺍니다');
+      return;
+    }
     if(cropMode){
       renderModeHint(
         '<b>자르기</b> (Shift+C) — 남길 영역을 드래그 · <b>Enter</b> 적용 · <b>Esc</b> 취소'
@@ -12619,6 +12861,7 @@
         const angle = ((m.angle||0) + deltaDeg + 720) % 360;
         const numRot = ((m.numRot||0) + deltaDeg + 720) % 360;
         const out = Object.assign({}, m, { xPct: p.x*100, yPct: p.y*100, angle, numRot });
+        if(Array.isArray(m.branches)) out.branches = m.branches.map(b=> Object.assign({}, b, { angle: (((b.angle||0) + deltaDeg) % 360 + 360) % 360 }));
         // 꺾인 인출선(ㄱ자·ㄷ자)의 축도 도면과 함께 90° 돈다. 90° 회전에서 벡터는
         //   +90: (vx,vy) → (-vy, vx)   ·   -90: (vx,vy) → (vy, -vx)
         // 로 옮겨가므로 가로 축은 항상 세로 축이 되고(그 반대도 마찬가지), 막대 위치의 부호는
@@ -12729,8 +12972,100 @@
     // 도면틀의 "늘리는 배수"를 거기서 끊어 메모리와 시간을 아낀다.
     const opts = toPaper ? { targetWidth: paperPixelSize(pageKey)[0] } : undefined;
     const off = useTitleBlock ? buildExportCanvasTitleBlock(d, opts) : buildExportCanvasSimple(d, opts);
-    return toPaper ? toPaperCanvas(off, pageKey) : off;
+    const out = toPaper ? toPaperCanvas(off, pageKey) : off;
+    drawWatermark(out);
+    return out;
   }
+
+  // ---------- 워터마크 (2026-11-30) ----------
+  // PNG·PDF·인쇄 미리보기의 맨 위에 글자를 흐리게 겹친다. 켜고 끄기·글자·모양·진하기는 이 기기에 기억한다.
+  const WATERMARK_STORE_KEY = 'defectMarkerWatermark_v1';
+  function loadWatermarkSettings(){
+    const def = { on:false, text:'검토용', mode:'tile', opacity:15 };
+    try{
+      const o = JSON.parse(localStorage.getItem(WATERMARK_STORE_KEY) || 'null');
+      if(o && typeof o === 'object'){
+        return { on: !!o.on, text: typeof o.text === 'string' ? o.text.slice(0, 60) : def.text,
+          mode: ['tile','center','corner'].indexOf(o.mode) >= 0 ? o.mode : def.mode,
+          opacity: clamp(Number(o.opacity) || def.opacity, 5, 50) };
+      }
+    }catch(err){}
+    return def;
+  }
+  function saveWatermarkSettings(st){ try{ localStorage.setItem(WATERMARK_STORE_KEY, JSON.stringify(st)); }catch(err){} }
+  function watermarkSettings(){
+    const tg = document.getElementById('watermarkToggle');
+    if(!tg) return loadWatermarkSettings();
+    return { on: tg.checked, text: String(document.getElementById('watermarkText').value||'').trim(),
+      mode: document.getElementById('watermarkMode').value,
+      opacity: clamp(Number(document.getElementById('watermarkOpacity').value) || 15, 5, 50) };
+  }
+  function drawWatermark(canvas, st){
+    st = st || watermarkSettings();
+    if(!canvas || !st.on || !st.text) return;
+    const W = canvas.width, H = canvas.height;
+    if(W < 4 || H < 4) return;
+    const ctx = canvas.getContext('2d');
+    const family = 'system-ui, -apple-system, "Malgun Gothic", "Segoe UI", sans-serif';
+    ctx.save();
+    ctx.globalAlpha = st.opacity/100;
+    ctx.fillStyle = '#555555';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const ang = -30*Math.PI/180;
+    if(st.mode === 'corner'){
+      const fs = Math.max(10, Math.round(Math.min(W, H)*0.035));
+      ctx.font = `700 ${fs}px ${family}`;
+      ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+      ctx.fillText(st.text, W - fs*0.8, H - fs*0.6);
+    } else if(st.mode === 'center'){
+      // 대각선 길이의 60% 쯤 되게 글자 크기를 맞춘다
+      let fs = 100;
+      ctx.font = `800 ${fs}px ${family}`;
+      const tw = ctx.measureText(st.text).width || 1;
+      fs = Math.max(12, Math.min(Math.hypot(W, H)*0.6/tw*fs, Math.min(W, H)*0.4));
+      ctx.font = `800 ${fs}px ${family}`;
+      ctx.translate(W/2, H/2); ctx.rotate(ang);
+      ctx.fillText(st.text, 0, 0);
+    } else {
+      const fs = Math.max(10, Math.round(Math.max(W, H)*0.028));
+      ctx.font = `700 ${fs}px ${family}`;
+      const tw = ctx.measureText(st.text).width;
+      const stepX = tw + fs*3, stepY = fs*4.2;
+      const R = Math.hypot(W, H);
+      ctx.translate(W/2, H/2); ctx.rotate(ang);
+      let row = 0;
+      for(let y = -R/2; y <= R/2; y += stepY, row++){
+        const off = (row % 2) ? stepX/2 : 0;
+        for(let x = -R/2 - stepX + off; x <= R/2 + stepX; x += stepX) ctx.fillText(st.text, x, y);
+      }
+    }
+    ctx.restore();
+  }
+  (function initWatermarkUI(){
+    const tg = document.getElementById('watermarkToggle');
+    if(!tg) return;
+    const st = loadWatermarkSettings();
+    const txt = document.getElementById('watermarkText'), mode = document.getElementById('watermarkMode');
+    const op = document.getElementById('watermarkOpacity'), opv = document.getElementById('watermarkOpacityVal');
+    const panel = document.getElementById('watermarkPanel');
+    tg.checked = st.on; txt.value = st.text; mode.value = st.mode; op.value = String(st.opacity);
+    const sync = ()=>{ panel.style.display = tg.checked ? '' : 'none'; opv.textContent = op.value + '%'; };
+    sync();
+    const changed = ()=>{
+      sync();
+      saveWatermarkSettings(watermarkSettings());
+      if(typeof updateTbPreviewButtonVisibility === 'function') updateTbPreviewButtonVisibility();
+      refreshTbPreviewIfOpen();
+    };
+    tg.addEventListener('change', ()=>{
+      if(tg.checked && !txt.value.trim()) txt.value = '검토용';
+      changed();
+      if(tg.checked) showToast('워터마크를 켰습니다 — PNG·PDF 저장과 인쇄 미리보기에 들어갑니다.');
+    });
+    txt.addEventListener('input', changed);
+    mode.addEventListener('change', changed);
+    op.addEventListener('input', changed);
+  })();
 
   // 다 그린 저장용 캔버스를 "정확히 용지 크기"인 캔버스에 옮겨 담는다(PNG 전용). 도면틀을 켜면
   // 캔버스가 이미 용지 비율이라 그대로 꽉 차고(여백 0), 껐을 때는 흰 종이에 둘레 여백을 두고
@@ -13673,13 +14008,15 @@
   // 손글씨 시트 — 결함 한 줄, 제목(층수·위치·부재 …)마다 쓴 글씨 그림을 칸에 넣고 바뀐 글자를 칸 아래쪽에 적는다.
   // 손글씨가 하나도 없으면 시트를 만들지 않는다.
   const INK_SHEET_ORDER = ['층수','위치','부재','자재','결함','폭(mm)','길이(mm)','개수','사진 #'];
+  // 목록에서 고른 칸(eng 'pick')은 값이 글씨에서 온 것이 아니므로 「손글씨」 시트에 그림을 넣지 않는다
+  function inkShownInSheet(e){ return !(e && e.st === 'done' && e.eng === 'pick'); }
   function buildInkSheet(){
     if(!window.Ink) return null;
     const items = [];
     drawings.forEach(d=> d.markers.forEach((m, idx)=>{
       if(!m.ink) return;
       const fields = inkFieldsFor(m);
-      if(fields.some(f=> Ink.hasInk(m.ink[f.k]))) items.push({ d, m, idx, fields });
+      if(fields.some(f=> Ink.hasInk(m.ink[f.k]) && inkShownInSheet(m.ink[f.k]))) items.push({ d, m, idx, fields });
     }));
     if(!items.length) return null;
     const rank = l=>{ const i = INK_SHEET_ORDER.indexOf(l); return i < 0 ? 99 : i; };
@@ -13693,7 +14030,7 @@
         const f = fields.find(x=> x.label === label);
         cells.push(f ? (m[f.k] || '') : '');
         const e = f && m.ink[f.k];
-        if(!e || !Ink.hasInk(e)) return;
+        if(!e || !Ink.hasInk(e) || !inkShownInSheet(e)) return;
         const c = Ink.renderCanvas(e, { height:64, pad:4, lineWidth:2.4, maxWidth:300 });
         const png = dataURLToBytes(c.toDataURL('image/png'));
         if(!png) return;
@@ -15008,8 +15345,7 @@
           pushUndo();                     // 사진번호 칸을 바꾸는 것은 되돌릴 수 있게(사진은 원래대로 남는다)
           m[key] = String(res.number);
           // 손글씨 원본이 있던 칸이면 「직접 입력」 값으로 바뀐 것으로 적는다(글씨 원본은 남긴다)
-          if(m.ink && m.ink[key] && window.Ink && Ink.hasInk(m.ink[key]))
-            m.ink = Object.assign({}, m.ink, { [key]: Object.assign({}, m.ink[key], { st:'done', eng:'manual', text:m[key] }) });
+          inkReleaseForValue(m, key, m[key], 'manual');
         }
         filled = String(res.number);
         session.filled = true;
@@ -15803,6 +16139,8 @@
     btn.addEventListener('click', ()=> applyLeaderShape(btn.getAttribute('data-leader-shape')));
   });
   renderLeaderShapeToolbar();
+  document.getElementById('btnBranchAdd').addEventListener('click', startBranchPlace);
+  document.getElementById('btnBranchRemove').addEventListener('click', removeLastBranch);
   document.getElementById('btnSketchToBack').addEventListener('click', ()=> reorderSelectedSketch(false));
   document.getElementById('btnSketchToFront').addEventListener('click', ()=> reorderSelectedSketch(true));
   document.getElementById('btnSketchGrid').addEventListener('click', toggleSketchGrid);
@@ -16272,6 +16610,7 @@
       // 항상 그 위에 뜬다 — 순서를 바꾸면 Esc가 아래쪽 창만 닫아, 위쪽 창이 갈 곳 없이 남는다.
       if(isTableInputOpen()){ e.preventDefault(); closeTableInputModal(); return; }
       if(isExportModalOpen()){ e.preventDefault(); closeExportModal(); return; }
+      if(branchPlace){ e.preventDefault(); branchPlace = null; updateBranchButtonsUI(); updateModeHint(); return; }
       // 「모든 도면 자르기」 미리보기는 자르기 모드 위에 뜬다 — 자르기보다 먼저 닫아야 한다.
       if(isCropAllOpen()){ e.preventDefault(); closeCropAllModal(); return; }
       if(cropMode){ e.preventDefault(); exitCropMode(); return; }
@@ -16567,6 +16906,31 @@
     const d = getActiveDrawing(); if(!d) return;
     const p = canvasPointFromEvent(e);
 
+    // 「+ 가지」를 누른 뒤 = 이번에 누르는 자리가 새 가지 인출선의 끝이다. 누른 채 끌면 이어서 맞춘다.
+    if(branchPlace){
+      const bm = d.markers.find(x=> x.id===branchPlace.markerId);
+      branchPlace = null;
+      updateBranchButtonsUI();
+      if(bm && markerCanBranch(bm)){
+        e.preventDefault();
+        pushUndo();
+        const w = canvas.width, h = canvas.height;
+        const cx = bm.xPct/100*w, cy = bm.yPct/100*h;
+        let ang = Math.atan2(p.y-cy, p.x-cx) * 180/Math.PI;
+        if(e.shiftKey || orthoLock) ang = Math.round(ang/90)*90;
+        const baseLen = markerRadiusFor(d, w, h)*2.6*leaderLenMult;
+        const lm = baseLen>0 ? Math.max(0.2, Math.hypot(p.x-cx, p.y-cy)/baseLen) : 1;
+        bm.branches = markerBranches(bm).concat([{ angle: ang, lenMult: lm }]);
+        selectOnly(bm.id);
+        pendingAction = { mode:'rotateBranch', hitId: bm.id, idx: bm.branches.length-1, startX:p.x, startY:p.y, moved:true };
+        markDirty();
+        renderMarkerLayer();
+        updateModeHint();
+        return;
+      }
+      updateModeHint();
+    }
+
     if(cropMode){
       // 이미 잡아 둔 영역이 있으면, 손잡이 → 옮기기 → 새로 끌기 순으로 본다. 손잡이가 상자 모서리에
       // 있으므로 이 순서가 아니면 모서리를 잡으려다 상자를 통째로 끌게 된다.
@@ -16606,6 +16970,7 @@
         || hitTestRectRotateHandle(d, p.x, p.y, touch)
         || hitTestRectResizeHandle(d, p.x, p.y, touch)
         || hitTestLeaderBendHandle(d, p.x, p.y, touch)
+        || hitTestBranchHandle(d, p.x, p.y, touch)
         || hitTestHandle(d, p.x, p.y, touch));
       const bodyHit = onMarkerHandle ? null : hitTestMarker(d, p.x, p.y);
       if(!onMarkerHandle && !bodyHit){ handleSketchPickPointerDown(d, p, e); return; }
@@ -16667,6 +17032,16 @@
       pushUndo();
       pendingAction = { mode:'leaderBend', hitId: bendHit.marker.id };
       canvas.style.cursor = 'move';
+      return;
+    }
+
+    const branchHit = hitTestBranchHandle(d, p.x, p.y, isTouchEvent(e));
+    if(branchHit){
+      pushUndo();
+      const bm = branchHit.marker;
+      bm.branches = markerBranches(bm);   // 잘못된 항목을 걸러 둬야 손잡이 순번과 배열 순번이 맞는다
+      selectOnly(bm.id);
+      pendingAction = { mode:'rotateBranch', hitId: bm.id, idx: branchHit.idx, startX:p.x, startY:p.y, moved:false };
       return;
     }
 
@@ -16785,7 +17160,7 @@
           else if(hitTestLeaderBendHandle(d0, p0.x, p0.y, touch0)) canvas.style.cursor = 'move';
           else if(rectRot0) canvas.style.cursor = 'grab';
           else if(rectHd0) canvas.style.cursor = RESIZE_CURSORS[rectHd0.corner] || 'pointer';
-          else if(hitTestHandle(d0, p0.x, p0.y, touch0)) canvas.style.cursor = 'alias';
+          else if(hitTestBranchHandle(d0, p0.x, p0.y, touch0) || hitTestHandle(d0, p0.x, p0.y, touch0)) canvas.style.cursor = 'alias';
           else if(hitTestMarker(d0, p0.x, p0.y)) canvas.style.cursor = 'move';
           else if(sketchHitTest(d0, canvasPtToPct(p0).x, canvasPtToPct(p0).y, sketchPickTolNatural(d0))) canvas.style.cursor = 'move';
           else canvas.style.cursor = 'crosshair';
@@ -16810,7 +17185,7 @@
       else if(hitTestLeaderBendHandle(d0, p0.x, p0.y, isTouchEvent(e))) canvas.style.cursor = 'move';
       else if(rectRotHover) canvas.style.cursor = 'grab';
       else if(rectHandleHover) canvas.style.cursor = RESIZE_CURSORS[rectHandleHover.corner] || 'pointer';
-      else if(hitTestHandle(d0, p0.x, p0.y, isTouchEvent(e))) canvas.style.cursor = 'alias';
+      else if(hitTestBranchHandle(d0, p0.x, p0.y, isTouchEvent(e)) || hitTestHandle(d0, p0.x, p0.y, isTouchEvent(e))) canvas.style.cursor = 'alias';
       else if(hitTestMarker(d0, p0.x, p0.y)) canvas.style.cursor = 'move';
       else canvas.style.cursor = 'crosshair';
       if(coordGuideOn) scheduleMarkerRender();
@@ -16877,6 +17252,23 @@
         }
         // 측정위치 인출선의 각도·길이가 바뀌면 측정방향 화살표(인출선 중앙·직각)도 실시간으로 함께 갱신
         if(m.typeKey==='tilt_pos') updateTiltMarker(m);
+        scheduleMarkerRender();
+      }
+    } else if(pendingAction.mode==='rotateBranch'){
+      const m = d.markers.find(mm=>mm.id===pendingAction.hitId);
+      if(m && Array.isArray(m.branches) && m.branches[pendingAction.idx]){
+        const w = canvas.width, h = canvas.height;
+        const cx = m.xPct/100*w, cy = m.yPct/100*h;
+        let ang = Math.atan2(p.y-cy, p.x-cx) * 180/Math.PI;
+        if(e.shiftKey || orthoLock) ang = Math.round(ang/90)*90;
+        const r = markerRadiusFor(d, w, h);
+        const baseLen = r*2.6*leaderLenMult;
+        const lm = baseLen>0 ? Math.hypot(p.x-cx, p.y-cy)/baseLen : 1;
+        const next = m.branches.slice();
+        next[pendingAction.idx] = { angle: ang, lenMult: (isFinite(lm) && lm>0.05) ? lm : m.branches[pendingAction.idx].lenMult };
+        m.branches = next;
+        pendingAction.moved = true;
+        markDirty();
         scheduleMarkerRender();
       }
     } else if(pendingAction.mode==='leaderBend'){
@@ -17054,7 +17446,7 @@
       } else if(action.mode==='cropMove' || action.mode==='cropResize'){
         syncCropSizeUI();
         renderCanvas();
-      } else if(action.mode==='rotate'){
+      } else if(action.mode==='rotate' || action.mode==='rotateBranch'){
         renderTable();
       } else if(action.mode==='move'){
         if(action.moved){
@@ -18035,6 +18427,52 @@
     });
   })();
 
+  // ---------- 왼쪽 사이드바(도면 목록) 폭 조절 (2026-11-30) ----------
+  const LEFT_SIDEBAR_WIDTH_KEY = 'defectMarkerLeftSidebarWidth_v1';
+  const LEFT_SIDEBAR_MIN = 170;
+  function applyLeftSidebarWidth(px){
+    if(px) document.body.style.setProperty('--left-w', Math.round(px)+'px');
+    else document.body.style.removeProperty('--left-w');
+  }
+  (function initLeftSidebarResize(){
+    const handle = document.getElementById('leftSidebarResizer');
+    const sidebar = document.querySelector('.sidebar.left');
+    if(!handle || !sidebar) return;
+    const maxW = ()=> Math.max(LEFT_SIDEBAR_MIN, Math.round(window.innerWidth*0.45));
+    try{
+      const saved = parseInt(localStorage.getItem(LEFT_SIDEBAR_WIDTH_KEY), 10);
+      if(!isNaN(saved) && saved>0) applyLeftSidebarWidth(clamp(saved, LEFT_SIDEBAR_MIN, maxW()));
+    } catch(err){ /* 기본 폭 */ }
+    let dragging = false, startX = 0, startW = 0, pid = null;
+    handle.addEventListener('pointerdown', e=>{
+      dragging = true; startX = e.clientX; startW = sidebar.getBoundingClientRect().width; pid = e.pointerId;
+      handle.classList.add('dragging');
+      document.body.style.userSelect = 'none';
+      try{ handle.setPointerCapture(e.pointerId); } catch(err){}
+      e.preventDefault();
+    });
+    window.addEventListener('pointermove', e=>{
+      if(!dragging || (pid!==null && e.pointerId!==pid)) return;
+      // 손잡이가 사이드바 오른쪽에 붙어 있으므로 오른쪽으로 끌면 넓어진다
+      applyLeftSidebarWidth(clamp(startW + (e.clientX - startX), LEFT_SIDEBAR_MIN, maxW()));
+    });
+    function endDrag(){
+      if(!dragging) return;
+      dragging = false; pid = null;
+      handle.classList.remove('dragging');
+      document.body.style.userSelect = '';
+      try{ localStorage.setItem(LEFT_SIDEBAR_WIDTH_KEY, String(Math.round(sidebar.getBoundingClientRect().width))); } catch(err){}
+      if(getActiveDrawing()) renderCanvas();
+    }
+    window.addEventListener('pointerup', endDrag);
+    window.addEventListener('pointercancel', endDrag);
+    handle.addEventListener('dblclick', ()=>{
+      applyLeftSidebarWidth(0);
+      try{ localStorage.removeItem(LEFT_SIDEBAR_WIDTH_KEY); } catch(err){}
+      if(getActiveDrawing()) renderCanvas();
+    });
+  })();
+
   // ---------- 브라우저 저장공간(IndexedDB 자동저장) 보호 ----------
   // navigator.storage.persist()는 "지속 저장소"를 요청한다 — 승인되면(브라우저/설치 상태에 따라
   // 자동 승인되기도 하고, 거절되기도 한다) 기기 저장공간이 부족할 때 브라우저가 다른 사이트 데이터부터
@@ -18092,6 +18530,12 @@
   // 검사(tests/*.mjs)가 도곽 치수와 저장 결과를 직접 확인할 수 있도록 필요한 것만 내어 둔다.
   // 다른 현장조사 앱의 __exDbg·__tiltDbg 와 같은 구실을 한다.
   window.__markerDbg = {
+    // 2026-11-30 (tests/test-1130.mjs)
+    t1130: { markerBranches, branchTipsFor, hitTestBranchHandle, hitTestMarker, startBranchPlace, removeLastBranch, rotateDrawing,
+      setQuickTaxValue, pickQuickTax, inkReleaseForValue, inkShownInSheet, buildInkSheet, setDrawingFloor, drawWatermark, watermarkSettings,
+      buildExportCanvasFor, markerRadiusFor, undo,
+      get branchPlace(){ return branchPlace; }, get drawings(){ return drawings; }, get selectedIds(){ return selectedIds; },
+      get lastCarryInk(){ return lastCarryInk; }, get lastCarryValues(){ return lastCarryValues; } },
     // 2026-11-27 (tests/test-1127.mjs)
     t1127: { markProjectBackedUp, markDirty, hideAppNudge, setActiveDrawing, quickInputMarker, statusNoteOptions, nextStatusShotTarget, exportAllPhotosZip, statusPhotoZipBaseName, totalPhotoCount, setOrthoLock, get orthoLock(){ return orthoLock; }, isStatusExportShown, deleteDrawing, isLegendEnabled, stampCounterPlan, syncStampCounterToProject, projectMaxPhotoNumber,
       openStampCamFor, openAddDrawingPicker, setActivePreset, sanitizeSeriesSnapshot, isMarkerDone, missingFieldLabels,
