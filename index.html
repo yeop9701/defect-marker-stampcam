@@ -113,6 +113,22 @@
     --r-sm:6px; --r-md:9px; --r-lg:13px;
     color-scheme:dark;
   }
+  /* ---------- 야외 모드 (2026-12-01) ----------
+     햇빛 아래에서 화면이 바래 보일 때 : 바탕은 흰색, 글자는 검정, 테두리는 진하게, 단추 글자는 굵게.
+     마킹 칸(markerCanvas)에는 흰 테두리를 둘러 복잡한 도면 위에서도 마킹이 떠 보이게 한다.
+     화면에서만 바뀐다 — 저장(PNG·PDF·엑셀)은 캔버스를 따로 그리므로 영향이 없다. 켜면 라이트 모드로 고정. */
+  :root[data-sun="on"][data-sun]{
+    --surface-page:#ffffff; --surface-1:#ffffff; --surface-2:#eef0f2; --surface-3:#ffffff;
+    --card-bg:#ffffff; --card-bg-alt:#e9edf1; --surface-hover:#dde2e7;
+    --text-primary:#000000; --text-secondary:#111111; --muted:#2e3338;
+    --gridline:#4d565e; --border:rgba(0,0,0,0.55);
+    --accent:#0b3a86; --accent-hover:#06275c; --accent-soft:#d3e1f7;
+    color-scheme:light;
+  }
+  html[data-sun="on"] button, html[data-sun="on"] .tool, html[data-sun="on"] label{font-weight:700;}
+  html[data-sun="on"] input, html[data-sun="on"] select{border-color:var(--gridline) !important;font-weight:600;}
+  html[data-sun="on"] #markerCanvas{filter:drop-shadow(0 0 1px #fff) drop-shadow(0 0 1.5px #fff);}
+  html[data-sun="on"] #mainCanvas{filter:contrast(1.15);}
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;height:100%;}
   /* 한글 UI라 시스템 한글 글꼴을 명시해 둔다(iPad=Apple SD Gothic Neo, Windows=맑은 고딕).
@@ -507,6 +523,17 @@
   .qis-tax-inkslot .ink-box{flex:1 1 100%;}
   .qis-tax-inkslot .ink-label{display:none;}
   .qis-tax-result{font-size:12.5px;color:var(--text-secondary);padding:0 4px;}
+  /* 폭·길이·개수 자주 쓰는 값 단추 (2026-12-01) — 자판을 띄우지 않고 누른다. 점선 = 이번 현장에서 쓴 값 */
+  .qis-field.qis-field-num{max-width:320px;}
+  .qis-num-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:2px;}
+  .qis-num-chips button{min-height:36px;min-width:44px;padding:2px 10px;border-radius:18px;border:1px solid var(--gridline);
+    background:var(--surface-1);color:var(--text-primary);font-size:14px;font-weight:600;font-family:inherit;}
+  .qis-num-chips button.recent{border-style:dashed;}
+  .qis-num-chips button.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+  /* 필기 상자 안에서는 한 줄로(넘치면 옆으로 밀어 봄) — 줄이 늘면 상자가 길어져 휴대폰 가로에서 필기 칸이 밀려 올라간다 */
+  .ink-box .qis-num-chips{padding:4px 6px 6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;}
+  .ink-box .qis-num-chips::-webkit-scrollbar{display:none;}
+  .ink-box .qis-num-chips button{flex:0 0 auto;min-height:32px;min-width:38px;padding:2px 8px;font-size:13px;}
   .qis-tax-result b{color:var(--text-primary);}
   /* 종속 마커(기울기 측정방향)처럼 채울 칸이 없는 경우의 안내문 */
   .qis-none{font-size:12.5px;color:var(--text-secondary);padding:4px 2px;}
@@ -1720,6 +1747,7 @@
            채울 때만 다시 펴는 것이 실제 작업 흐름이다(태블릿 모드에서는 서랍이 그 역할을 하므로 숨김). -->
       <button type="button" id="btnToggleRightPanel" class="tool" title="우측 결함 목록을 접었다 폅니다. 접으면 도면을 그만큼 넓게 볼 수 있습니다."><svg class="icon"><use href="#i-table"/></svg> <span id="rightPanelToggleLabel">목록 접기</span></button>
       <button type="button" id="btnThemeToggle" class="tool" title="화이트/다크 모드 전환"><svg class="icon"><use href="#i-moon"/></svg> 다크 모드</button>
+      <button type="button" id="btnSunMode" class="tool" title="야외 모드 — 햇빛 아래에서 잘 보이게 글자·테두리를 진하게, 마킹에 흰 테두리(화면에서만, 저장물은 그대로)"><svg class="icon"><use href="#i-sun"/></svg> 야외 모드: <span id="sunModeLabel">끔</span></button>
       <button type="button" id="btnTabletModeToggle" class="tool" title="누를 때마다 자동 → 켬 → 끔 순서로 순환합니다. 자동은 화면 폭 1100px 이하에서 태블릿 모드가 켜지고, 켬/끔은 화면 폭과 무관하게 고정됩니다(키보드를 붙인 아이패드 등에서 유용)."><svg class="icon"><use href="#i-tablet"/></svg> 태블릿 모드: <span id="tabletModeStateLabel">자동</span></button>
       <!-- 펜슬전용/퀵입력/화면유지는 자주 누르는 조작이 아니라 헤더에 개별 버튼으로 늘어놓으면
            (특히 태블릿에서) 헤더 자체가 손이 닿기 먼 줄이 계속 길어지기만 한다. 하나의 "설정" 드롭다운
@@ -2226,9 +2254,9 @@
       <div class="quick-input-sheet" id="quickInputSheet" style="display:none;">
         <div class="qis-row">
           <span class="qis-title" id="quickInputTitle">방금 추가한 결함 — 빠른 입력</span>
-          <!-- 손글씨 모드에서만 보인다 : 찍어 둔 결함들을 차례로 넘기며 채울 때 -->
-          <button type="button" id="btnQuickInputPrev" class="tool qis-ink-only" title="앞 결함">◀ 앞</button>
-          <button type="button" id="btnQuickInputNext" class="tool qis-ink-only" title="다음 결함">다음 ▶</button>
+          <!-- 찍어 둔 결함들을 차례로 넘기며 채울 때. 예전엔 손글씨 모드에서만 보였다(2026-12-01 늘 보이게) -->
+          <button type="button" id="btnQuickInputPrev" class="tool" title="앞 결함">◀ 앞</button>
+          <button type="button" id="btnQuickInputNext" class="tool" title="다음 결함">다음 ▶</button>
           <!-- 이 결함으로 바로 스탬프 촬영(사진 창을 거치지 않고). 사진번호 칸이 있는 결함에만 보인다 -->
           <button type="button" id="btnQuickInputStamp" class="tool qis-stamp" style="display:none;" title="이 결함으로 스탬프 촬영 — 찍은 사진이 붙고 빈 사진번호 칸이 채워집니다"><svg class="icon"><use href="#i-camera"/></svg> 스탬프 촬영 <span class="qis-stamp-next"></span></button>
           <button type="button" id="btnQuickInputSame" class="tool" style="display:none;">직전 값 그대로</button>
@@ -3013,6 +3041,22 @@
   }
   applyTheme(loadTheme());
 
+  // ---------- 야외 모드 (2026-12-01) ----------
+  // <html data-sun="on"> — CSS 가 색 토큰을 고대비로 바꾸고 마킹 칸에 흰 테두리를 두른다(화면에서만).
+  // 켜는 동안은 라이트 모드로 고정하고, 끄면 원래 테마(저장된 값 또는 시스템)로 돌아간다.
+  const SUN_MODE_STORE_KEY = 'defectMarkerSunMode_v1';
+  function loadSunMode(){ try{ return localStorage.getItem(SUN_MODE_STORE_KEY) === 'on'; } catch(err){ return false; } }
+  function applySunMode(on, save){
+    const root = document.documentElement;
+    if(on){ root.setAttribute('data-sun', 'on'); root.setAttribute('data-theme', 'light'); updateThemeToggleUI(); }
+    else { root.removeAttribute('data-sun'); applyTheme(loadTheme()); }
+    if(save){ try{ localStorage.setItem(SUN_MODE_STORE_KEY, on ? 'on' : 'off'); } catch(err){} }
+    const lab = document.getElementById('sunModeLabel'); if(lab) lab.textContent = on ? '켬' : '끔';
+    const btn = document.getElementById('btnSunMode'); if(btn) btn.classList.toggle('active', on);
+  }
+  function isSunModeOn(){ return document.documentElement.getAttribute('data-sun') === 'on'; }
+  applySunMode(loadSunMode(), false);
+
   // ---------- 태블릿 전용 레이아웃 ----------
   // 화면 폭이 좁으면 자동으로, 또는 상단 "태블릿 모드" 버튼으로 수동으로 <body class="layout-tablet">를
   // 붙였다 뗀다. 사용자가 수동으로 켜거나 끄면 그 선택이 화면 폭 자동 판정보다 우선하며(예: 키보드를
@@ -3099,7 +3143,7 @@
   // 태블릿에서 헤더가 길어지지 않도록 "설정" 메뉴로 옮기는 버튼들. 예전에는 전체도면저장·좌우회전도
   // 여기 있었지만, 지금은 전체도면저장이 「내보내기」 창으로, 회전이 「도면 편집」 메뉴로 들어가
   // 애초에 헤더·도구줄을 차지하지 않는다 — 옮길 필요가 없어져 목록에서 뺐다.
-  const TABLET_HEADER_EXTRA_IDS = ['btnRedo','btnThemeToggle'];
+  const TABLET_HEADER_EXTRA_IDS = ['btnRedo','btnThemeToggle','btnSunMode'];
   const tabletHeaderHome = new Map(); // id -> {parent, next}
   function moveTabletHeaderExtras(on){
     const menu = document.getElementById('settingsMenu');
@@ -3865,7 +3909,7 @@
   // 배포할 때 아래 두 값을 손으로 갱신한다. APP_BUILD 는 service-worker.js 의 CACHE_VERSION 과
   // 같아야 한다(tests/test-1123d.mjs 가 대조). 「설정」 맨 아래와 결함 목록 아래에 보여, 폰에 새 버전이
   // 떴는지 사용자가 바로 확인할 수 있다(2026-11-23 — 예전 표기 "Ver 2.5 (2026-10-19)" 는 갱신이 멈춰 있었다).
-  const APP_BUILD = 'sc32';
+  const APP_BUILD = 'sc33';
   const APP_BUILD_DATE = '2026-11-30';
   // "미저장 변경사항이 있는가"를 매번 전체 스냅샷을 JSON.stringify해서 비교하면(특히 사진·도면
   // 이미지가 많을 때) beforeunload/자동저장 틱마다 무거운 직렬화가 반복된다. 대신 마커·도면·프로젝트
@@ -9337,7 +9381,8 @@
       return `<label class="qis-field">${escapeHTML(fld.label)}<select data-qis="${fld.k}">${buildQuickInputOptionsHTML(fld.k, m[fld.k]||'')}</select></label>`;
     }
     const mode = fld.kind==='num' ? ' inputmode="decimal"' : fld.kind==='int' ? ' inputmode="numeric"' : '';
-    return `<label class="qis-field">${escapeHTML(fld.label)}<input type="text"${mode} data-qis="${fld.k}" placeholder="${escapeAttr(fld.ph||'')}" value="${escapeAttr(m[fld.k]||'')}"/></label>`;
+    const chips = numChipsHTML(fld.k, m[fld.k]||'');
+    return `<label class="qis-field${chips ? ' qis-field-num' : ''}">${escapeHTML(fld.label)}<input type="text"${mode} data-qis="${fld.k}" placeholder="${escapeAttr(fld.ph||'')}" value="${escapeAttr(m[fld.k]||'')}"/>${chips}</label>`;
   }
   // 시트에 처음부터 펼쳐 두는 칸 수. 그 뒤는 「더 입력 ▾」 안으로 접힌다.
   const QUICK_INPUT_HEAD_COUNT = 3;
@@ -9412,7 +9457,7 @@
     const titleEl = document.getElementById('quickInputTitle');
     if(titleEl) titleEl.textContent = inkMode
       ? `#${m.seq||''} ${getType(m.typeKey).label} — 손글씨로 칸에 바로 쓰세요`
-      : '방금 추가한 결함 — 빠른 입력';
+      : `#${m.seq||''} ${getType(m.typeKey).label} — 빠른 입력`;
     if(qisTaxFor !== m.id){ qisTaxFor = m.id; qisTaxOpen = null; qisTaxWrite = {}; qisStepSt = { group:null, mezz:null, cat:null }; }
     const pickFields = quickPickFields(m);
     // 단추 줄 묶음 : 외관조사(층수·위치 + 부재·자재·결함) 또는 장비조사(층수·위치)
@@ -9563,6 +9608,44 @@
       }
     }
     return out;
+  }
+  // 폭·길이·개수 자주 쓰는 값 (2026-12-01). 이번 현장에서 쓴 값(최근 3개)이 앞, 그 뒤 기본값.
+  // 기본값을 바꾸려면 여기만 고친다.
+  const QUICK_NUM_CHIPS = {
+    rptWidth:  ['0.1','0.2','0.3','0.5','1.0'],
+    rptLength: ['100','300','500','1000'],
+    rptCount:  ['1','2','3','5'],
+  };
+  function sameNumText(a, b){
+    a = String(a==null?'':a).trim(); b = String(b==null?'':b).trim();
+    if(a === b) return true;
+    if(!a || !b) return false;
+    const x = Number(a), y = Number(b);
+    return isFinite(x) && isFinite(y) && x === y;
+  }
+  function numChipValues(k, cur){
+    const out = [];
+    const defs = QUICK_NUM_CHIPS[k] || [];
+    const add = (v, recent)=>{ v = String(v||'').trim(); if(v && !out.some(o=> sameNumText(o.v, v))) out.push({ v, recent }); };
+    // 기본값에 없는 최근 값만 앞에 붙인다 — 기본 단추는 늘 같은 자리(누를 때마다 단추가 옮겨 다니지 않게)
+    recentFieldValues([k], '').filter(v=> !defs.some(d=> sameNumText(d, v))).slice(0, 3).forEach(v=> add(v, true));
+    defs.forEach(v=> add(v, false));
+    return out;
+  }
+  function numChipsHTML(k, cur){
+    if(!QUICK_NUM_CHIPS[k]) return '';
+    return `<span class="qis-num-chips" data-num-for="${k}">`
+      + numChipValues(k, cur).map(o=> `<button type="button" data-num-v="${escapeAttr(o.v)}" class="${[o.recent?'recent':'', sameNumText(o.v, cur)?'on':''].join(' ').trim()}"${o.recent?' title="이번 현장에서 쓴 값"':''}>${escapeHTML(o.v)}</button>`).join('')
+      + `</span>`;
+  }
+  // 값 단추를 눌렀을 때 — 같은 값을 다시 누르면 비운다
+  function pickQuickNum(k, v){
+    const m = quickInputMarker(); if(!m) return;
+    const nv = sameNumText(m[k], v) ? '' : v;
+    inkReleaseForValue(m, k, nv, 'pick');
+    if(m.ink && m.ink[k]) lastQuickInputInk[k] = m.ink[k]; else lastQuickInputInk[k] = null;
+    applyQuickInputField(k, nv, true);
+    rerenderQuickInputSheet();
   }
   function recentChipsHTML(list){
     return list.map(v=> `<button type="button" class="recent" data-step-v="${escapeAttr(v)}" title="이번 현장에서 쓴 값">${escapeHTML(v)}</button>`).join('');
@@ -9934,6 +10017,8 @@
         onChange: r=> applyInkField(id, f.k, f.kind, r),
       });
       inkBoxes[f.k] = b;
+      const chips = numChipsHTML(f.k, m[f.k]||'');
+      if(chips) b.el.insertAdjacentHTML('beforeend', chips);
       box.appendChild(b.el);
     });
   }
@@ -15579,16 +15664,22 @@
   }
   // 연속 촬영(2026-11-27 4차) : 현황사진을 찍는 중이면 카메라를 닫지 않고 다음 현황 마킹으로 넘어간다.
   // 다음 = 번호 순으로 이 마킹 뒤의 사진 없는 현황 마킹(없으면 앞쪽에서 찾아 돈다). 다 찍었으면 없음.
-  function nextStatusShotTarget(m){
+  // 2026-12-01 : 결함도 같은 방식 — 다음 = 번호 순으로 뒤의 사진 없는 결함(사진번호 칸이 있는 것). 현황은 현황끼리, 결함은 결함끼리.
+  function nextShotTarget(m){
     const d = getActiveDrawing();
-    if(!d || !m || !isStatusPhotoKey(m.typeKey)) return null;
-    const list = d.markers.filter(x=> isStatusPhotoKey(x.typeKey));
+    if(!d || !m) return null;
+    const stat = isStatusPhotoKey(m.typeKey);
+    const list = d.markers.filter(x=> stat ? isStatusPhotoKey(x.typeKey) : (!isStatusPhotoKey(x.typeKey) && !!photoTagKey(x)));
     const i = list.indexOf(m);
-    const order = list.slice(i + 1).concat(list.slice(0, Math.max(0, i)));
+    if(i < 0) return null;
+    const order = list.slice(i + 1).concat(list.slice(0, i));
     return order.find(x=> !(x.photos && x.photos.length)) || null;
   }
+  function nextStatusShotTarget(m){
+    return (m && isStatusPhotoKey(m.typeKey)) ? nextShotTarget(m) : null;
+  }
   function nextStatusShotLabel(m){
-    const n = nextStatusShotTarget(m);
+    const n = nextShotTarget(m);
     if(!n) return '';
     const d = getActiveDrawing();
     return '다음 ▶ ' + getType(n.typeKey).label + '-' + formatMarkerLabel(n, d.markers.indexOf(n), d);
@@ -15608,20 +15699,21 @@
       onShot: (res)=>{
         const r = attachStampShot(markerId, res, session);
         // 다음 대상은 찍을 때마다 다시 본다(방금 찍은 마킹은 이제 사진이 있다)
-        if(isStat && st && st.goNextMarker){ const b = st.ov.querySelector('[data-sc="nextmk"]'); const lab = nextStatusShotLabel(currentMarker());
+        if(st && st.goNextMarker){ const b = st.ov.querySelector('[data-sc="nextmk"]'); const lab = nextStatusShotLabel(currentMarker());
           if(b){ b.hidden = !lab; b.textContent = lab; } }
         return r;
       },
-      nextLabel: isStat ? nextStatusShotLabel(m) : '',
-      onNext: isStat ? ()=>{
+      nextLabel: nextStatusShotLabel(m),
+      onNext: ()=>{
         const cur = currentMarker();
-        const n = nextStatusShotTarget(cur);
+        const n = nextShotTarget(cur);
         if(!n) return null;
         markerId = n.id; session = {};
         selectedIds.clear(); selectedIds.add(n.id);
         renderCanvas(); renderTable();
-        return { title: stampCamTitleFor(n, getActiveDrawing()), memo: stampMemoSuggest(n), memoSuggest: stampMemoSuggest(n), nextLabel: nextStatusShotLabel(n) };
-      } : undefined,
+        // 현황은 위치·내용을 메모 자리에 넣고, 결함은 메모를 그대로 둔다(제안 단추만 이 결함 것으로)
+        return { title: stampCamTitleFor(n, getActiveDrawing()), memo: isStatusPhotoKey(n.typeKey) ? stampMemoSuggest(n) : undefined, memoSuggest: stampMemoSuggest(n), nextLabel: nextStatusShotLabel(n) };
+      },
       onClose: ()=>{
         if(photoModalMarkerId===m.id || photoModalMarkerId===markerId){ renderPhotoModal(); }
         if(onClose) onClose(currentMarker());
@@ -16443,8 +16535,12 @@
     });
   });
 
+  document.getElementById('btnSunMode').addEventListener('click', ()=> applySunMode(!isSunModeOn(), true));
   document.getElementById('btnThemeToggle').addEventListener('click', ()=>{
-    applyTheme(isDarkNow() ? 'light' : 'dark');
+    // 야외 모드(라이트 고정) 중에 누르면 「다크 모드」 단추였으므로 야외 모드를 끄고 다크로
+    const wantDark = isSunModeOn() ? true : !isDarkNow();
+    if(isSunModeOn()) applySunMode(false, true);
+    applyTheme(wantDark ? 'dark' : 'light');
     saveTheme(document.documentElement.getAttribute('data-theme'));
   });
   document.getElementById('btnGridView').addEventListener('click', toggleGridView);
@@ -17883,6 +17979,14 @@
       applyQuickInputField(el.dataset.qis, el.value, true);
       if(el.classList.contains('qis-tax-write')) refreshQuickTaxPanel();
     });
+    // 폭·길이·개수 값 단추 — 필기 상자 안에도 있으므로 아래 단추 처리(필기 상자는 건너뜀)보다 먼저 받는다
+    qisBox.addEventListener('click', e=>{
+      const b = e.target.closest && e.target.closest('[data-num-v]');
+      if(!b) return;
+      const row = b.closest('[data-num-for]'); if(!row) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      pickQuickNum(row.dataset.numFor, b.dataset.numV);
+    }, true);
     // 부재·자재·결함 단추
     qisBox.addEventListener('click', e=>{
       const t = e.target.closest && e.target;
@@ -19249,6 +19353,8 @@
   // 검사(tests/*.mjs)가 도곽 치수와 저장 결과를 직접 확인할 수 있도록 필요한 것만 내어 둔다.
   // 다른 현장조사 앱의 __exDbg·__tiltDbg 와 같은 구실을 한다.
   window.__markerDbg = {
+    // 2026-12-01 2차 현장 작업성 (tests/test-1201b.mjs)
+    t1201b: { QUICK_NUM_CHIPS, numChipValues, pickQuickNum, nextShotTarget, applySunMode, isSunModeOn, stepQuickInputMarker, openQuickInputSheetFor, openStampCamFor },
     // 2026-12-01 자동저장 조각 저장·저장공간 초과 알림 (tests/test-1201.mjs)
     t1201: { saveImagesNow, flushImagesAutosave, runBlobGc, runAutosaveTick, checkAutosaveRecovery, autosaveBlobKey, markImagesDirty, autosaveWriteEntries,
       imagesKeyFor, metaKeyFor, AUTOSAVE_DB_NAME, AUTOSAVE_STORE, get imagesDirty(){ return imagesDirty; }, get currentProjectUuid(){ return currentProjectUuid; } },

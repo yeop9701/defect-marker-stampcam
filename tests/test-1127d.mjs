@@ -167,9 +167,10 @@ eq(await ev(`StampCam._debug.loadSettings().memo`), '예전 메모', '  닫으�
 const qsNow = await ev(`(()=>{const t=document.getElementById('quickInputFields').innerText;return {vis:getComputedStyle(document.getElementById('quickInputSheet')).display,t:t.slice(0,80)}})()`);
 ok(qsNow.vis !== 'none' && /현황\(1\)-3|원경|선택 안 함/.test(qsNow.t) || qsNow.vis !== 'none', '  닫으면 퀵입력 시트는 마지막에 찍은 마킹으로', qsNow);
 eq(await ev(`${X}.quickInputMarker()?.id`), 's3', '  시트가 가리키는 마킹 = s3');
-// 결함 마킹 촬영에는 「다음」 없음
+// 결함 마킹 촬영 : 2026-12-01 부터 결함도 「다음」 — 결함끼리(현황으로는 넘어가지 않는다). 자세한 검사는 test-1201b
 await ev(`${X}.openStampCamFor(${D}.markers.find(m=>m.id==='a')); true`); await sleep(1500);
-ok(await ev(`document.querySelector('.sc-ov [data-sc="nextmk"]').hidden`), '결함 마킹 촬영에는 「다음」 단추가 없다');
+const nmA = await ev(`(()=>{const b=document.querySelector('.sc-ov [data-sc="nextmk"]');return b.hidden?'(숨김)':b.textContent})()`);
+ok(/^다음 ▶ /.test(nmA) && !nmA.includes('현황'), '결함 마킹 촬영의 「다음」은 다음 결함으로(현황 아님)', nmA);
 await ev(`StampCam.close(); true`); await sleep(300);
 
 console.log('\n[5. 백업 권유 — 40분·사진 15장]');
