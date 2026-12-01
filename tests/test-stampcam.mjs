@@ -52,9 +52,9 @@ await cdp.send('DOM.enable');
 await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: path.resolve(DL), eventsEnabled: true });
 /* 참고 : 크롬은 한 사이트가 잇달아 여러 파일을 내려받으면 「여러 파일 다운로드」 허용을 한 번 묻는다(폰도 같다).
    새 프로필 headless 에서 가끔 두 번째 다운로드가 그 물음에 막혀 다운로드 칸 검사가 실패한다 — 다시 돌리면 통과한다. */
-/* 다운로드는 조금 늦게 디스크에 닿는다 — 기다렸다 센다 */
+/* 다운로드는 조금 늦게 디스크에 닿는다 — 기다렸다 센다(4초로는 다른 검사와 함께 돌릴 때 가끔 모자라 10초로, 2026-12-01) */
 const dlFiles = async (n) => {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 100; i++) {
     const f = readdirSync(DL).filter((x) => !x.endsWith('.crdownload'));
     if (f.length >= n) return f.sort();
     await sleep(100);
@@ -264,7 +264,7 @@ eq(await ev(`${sc('lselcount')}.textContent`), '4장 선택', '전체 선택');
 const zipBefore = readdirSync(DL).filter((f) => f.endsWith('.zip')).length;
 await clickSc('lselzip');
 let zips = [];
-for (let i = 0; i < 50 && zips.length <= zipBefore; i++) { await sleep(100); zips = readdirSync(DL).filter((f) => /^스탬프사진_.*\.zip$/.test(f)); }
+for (let i = 0; i < 100 && zips.length <= zipBefore; i++) { await sleep(100); zips = readdirSync(DL).filter((f) => /^스탬프사진_.*\.zip$/.test(f)); }
 ok(zips.length > zipBefore, '선택 ZIP 이 다운로드된다', zips);
 await clickSc('lselcancel');
 ok(!(await ev(`${sc('lgrid')}.classList.contains('selecting')`)), '취소 → 선택 모드 끝');

@@ -25,7 +25,9 @@ const vis = (s) => ev(`[...document.querySelectorAll('${s}')].filter(e=>{const c
 const click = async (id, ms = 200) => { await ev(`document.getElementById('${id}').click(); true`); await sleep(ms); };
 const D = '__markerDbg.getActiveDrawing()', I = '__markerDbg.info';
 const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
-const files = () => { try { return readdirSync(DL); } catch (e) { return []; } };
+const files = () => { try { return readdirSync(DL).filter(f => !f.endsWith('.crdownload') && !f.endsWith('.tmp')); } catch (e) { return []; } };
+/* 다운로드는 조금 늦게 디스크에 닿는다(다른 검사와 함께 돌리면 더 늦다) — 정해진 시간만 쉬고 보면 가끔 실패했다(2026-12-01). 나올 때까지 10초 기다린다. */
+const waitFile = async (pred) => { for (let i = 0; i < 100; i++) { if (files().some(pred)) return true; await sleep(100); } return false; };
 const clearDL = () => { rmSync(DL, { recursive: true, force: true }); mkdirSync(DL, { recursive: true }); };
 async function boot(w = 1280, h = 800) {
   await cdp.send('DOM.enable');
@@ -60,12 +62,12 @@ await ev(`document.querySelector('.export-check-group .export-check-item').click
 eq([await vis('#inkExportBackdrop'), await vis('#exportBackdrop'), await ev(`__markerDbg.ink.quickInputMarkerId`)], [0, 0, 't1'], '  항목을 누르면 그 결함의 입력으로 이동');
 await click('btnQuickInputClose');
 await click('btnOpenExport'); await click('btnExportCSV', 200); await click('btnInkExportAnyway', 500);
-ok(files().some(f => f.endsWith('.csv')), '「그대로 저장」은 저장한다');
+ok(await waitFile(f => f.endsWith('.csv')), '「그대로 저장」은 저장한다');
 await setMarkers([{ ...full, rptTag: '1', photos: ['x'] }]);
 clearDL();
 await click('btnExportCSV', 500);
 eq(await vis('#inkExportBackdrop'), 0, '문제가 없으면 묻지 않는다');
-ok(files().some(f => f.endsWith('.csv')), '  바로 저장');
+ok(await waitFile(f => f.endsWith('.csv')), '  바로 저장');
 await click('btnExportModalClose');
 
 console.log('\n[④ 결함 목록 거르기]');
@@ -123,7 +125,7 @@ await check(60000); eq(await nudge(), '', '「나중에」는 잠시 묻지 않�
 await check(92 * 60000); eq(await nudge(), 'backup', '  30분 뒤 다시');
 clearDL();
 await nudgeBtn('지금 백업'); await sleep(400);
-ok(files().some(f => f.endsWith('_project.json')), '「지금 백업」은 프로젝트 파일을 저장한다');
+ok(await waitFile(f => f.endsWith('_project.json')), '「지금 백업」은 프로젝트 파일을 저장한다');
 eq(await nudge(), '', '  안내가 닫힌다');
 await ev(`(()=>{const d=${D};for(let i=0;i<20;i++)d.markers.push({id:'n'+i,uid:'nu'+i,typeKey:d.markers[0].typeKey,xPct:50,yPct:50,seq:6+i});__markerDbg.renderTable();return true})()`);
 await edit(); await check(); eq(await nudge(), 'backup', '결함이 20건 늘면 바로 권한다');

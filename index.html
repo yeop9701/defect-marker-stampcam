@@ -3865,7 +3865,7 @@
   // 배포할 때 아래 두 값을 손으로 갱신한다. APP_BUILD 는 service-worker.js 의 CACHE_VERSION 과
   // 같아야 한다(tests/test-1123d.mjs 가 대조). 「설정」 맨 아래와 결함 목록 아래에 보여, 폰에 새 버전이
   // 떴는지 사용자가 바로 확인할 수 있다(2026-11-23 — 예전 표기 "Ver 2.5 (2026-10-19)" 는 갱신이 멈춰 있었다).
-  const APP_BUILD = 'sc31';
+  const APP_BUILD = 'sc32';
   const APP_BUILD_DATE = '2026-11-30';
   // "미저장 변경사항이 있는가"를 매번 전체 스냅샷을 JSON.stringify해서 비교하면(특히 사진·도면
   // 이미지가 많을 때) beforeunload/자동저장 틱마다 무거운 직렬화가 반복된다. 대신 마커·도면·프로젝트
@@ -18130,24 +18130,35 @@
   // 한 번만 알리고, 다시 성공하면 조용히 원래 상태로 돌아간다(연속 실패마다 매번 띄우진 않는다).
   let autosaveFailStreak = 0;
   let autosaveFailToastShown = false;
-  function autosaveWriteKey(key, record){
+  // entries : [[키, 값], ...] 를 거래 하나로 쓴다(전부 되거나 전부 안 됨). 성공하면 true, 실패하면 false.
+  // 저장공간이 모자라면(QuotaExceededError) 브라우저는 error 가 아니라 abort 만 보낸다 — 예전엔
+  // onerror 만 받아서 이때 약속이 끝나지 않았고, 「자동저장이 계속 실패」 알림도 뜨지 않았다(2026-12-01).
+  function autosaveWriteEntries(entries){
     return openAutosaveDB().then(db=> new Promise((resolve, reject)=>{
       const tx = db.transaction(AUTOSAVE_STORE, 'readwrite');
-      tx.objectStore(AUTOSAVE_STORE).put(record, key);
+      const st = tx.objectStore(AUTOSAVE_STORE);
+      entries.forEach(([key, value])=> st.put(value, key));
       tx.oncomplete = ()=> resolve();
-      tx.onerror = ()=> reject(tx.error);
+      tx.onerror = ()=> reject(tx.error || new Error('자동저장 오류'));
+      tx.onabort = ()=> reject(tx.error || new Error('자동저장 중단'));
     })).then(()=>{
       autosaveFailStreak = 0;
       autosaveFailToastShown = false;
+      return true;
     }).catch(err=>{
       console.warn('자동저장 실패:', err);
       autosaveFailStreak++;
       if(autosaveFailStreak>=2 && !autosaveFailToastShown){
         autosaveFailToastShown = true;
-        showToast('자동저장이 계속 실패하고 있습니다(저장공간 부족일 수 있습니다). 지금까지 작업한 내용은 "프로젝트 저장"으로 파일에 따로 저장해두는 걸 권장합니다.');
+        const quota = err && err.name==='QuotaExceededError';
+        showToast(quota
+          ? '자동저장 실패 : 이 기기의 브라우저 저장공간이 가득 찼습니다. 지금 "프로젝트 저장"으로 파일에 저장해 두세요.'
+          : '자동저장이 계속 실패하고 있습니다(저장공간 부족일 수 있습니다). 지금까지 작업한 내용은 "프로젝트 저장"으로 파일에 따로 저장해두는 걸 권장합니다.');
       }
+      return false;
     });
   }
+  function autosaveWriteKey(key, record){ return autosaveWriteEntries([[key, record]]); }
   function autosaveReadKey(key){
     return openAutosaveDB().then(db=> new Promise((resolve, reject)=>{
       const tx = db.transaction(AUTOSAVE_STORE, 'readonly');
@@ -18162,6 +18173,7 @@
       tx.objectStore(AUTOSAVE_STORE).delete(key);
       tx.oncomplete = ()=> resolve();
       tx.onerror = ()=> resolve();
+      tx.onabort = ()=> resolve();
     })).catch(()=>{});
   }
   // 복구 배너에서 "무시"를 누르면 이 프로젝트/브라우저의 자동저장을 전부 지운다 — 지우지 않으면
@@ -18171,7 +18183,7 @@
       const keys = [AUTOSAVE_SLOT_INDEX_KEY, AUTOSAVE_META_KEY_LEGACY, AUTOSAVE_IMAGES_KEY_LEGACY, AUTOSAVE_LEGACY_KEY];
       slots.forEach(s=>{ keys.push(metaKeyFor(s.id), imagesKeyFor(s.id)); });
       return Promise.all(keys.map(autosaveDeleteKey));
-    });
+    }).then(()=> runBlobGc()); // 어느 기록도 가리키지 않게 된 사진 조각도 지운다(지금 열린 작업 것은 남김)
   }
   // 예전 이름 기반 슬롯에서 복구하면 applyProjectData()가 그 자리에서 새 uuid를 발급하므로, 이후
   // 자동저장은 새 uuid 슬롯에 쌓이고 예전 슬롯은 더 이상 갱신되지 않은 채로 남는다. 그대로 두면
@@ -18194,6 +18206,7 @@
       const kept = slots.filter(s=>s.id!==slotId);
       if(kept.length!==slots.length) autosaveWriteKey(AUTOSAVE_SLOT_INDEX_KEY, { slots: kept });
     });
+    scheduleBlobGc();
   }
   function metaKeyFor(slotId){ return 'meta:'+slotId; }
   function imagesKeyFor(slotId){ return 'images:'+slotId; }
@@ -18216,7 +18229,7 @@
       return Promise.all([
         autosaveWriteKey(AUTOSAVE_SLOT_INDEX_KEY, { slots: kept }),
         ...evicted.flatMap(s=> [autosaveDeleteKey(metaKeyFor(s.id)), autosaveDeleteKey(imagesKeyFor(s.id))]),
-      ]);
+      ]).then(r=>{ if(evicted.length) scheduleBlobGc(); return r; });
     });
   }
   // 마커·표 입력값·프로젝트 정보만 담은 가벼운 스냅샷. m.photos는 images 스냅샷 쪽 책임이라 제외한다.
@@ -18247,15 +18260,143 @@
       })),
     };
   }
-  // 도면 imgSrc와 마커별 사진만 담은 스냅샷 — 용량이 큰 데이터만 모아 별도 키에 저장한다.
-  function buildProjectImagesSnapshot(){
-    return {
+  // 도면 imgSrc와 마커별 사진 — 용량이 큰 데이터. 2026-12-01 부터 사진·도면 그림은 한 장씩 따로
+  // 'blob:<내용 열쇠>' 키에 두고, images 키에는 그 열쇠 목록만 담는다(v:2).
+  // 예전에는 사진을 한 장 붙일 때마다 모든 도면·사진을 통째로 다시 썼다 — 사진 250장(약 130MB)이면
+  // 저장마다 화면이 0.3초 멈추고 쓰기에 1~4초(컴퓨터 기준, 태블릿은 몇 배)가 걸렸다.
+  // 이제는 처음 보는 열쇠(새 사진)만 쓰고, images 기록과 같은 거래로 써서 둘이 어긋나지 않는다.
+  // 어느 기록도 가리키지 않는 조각은 runBlobGc 가 정리한다.
+  const AUTOSAVE_BLOB_PREFIX = 'blob:';
+  const AUTOSAVE_BLOB_RANGE_END = AUTOSAVE_BLOB_PREFIX + '￿';
+  function autosaveBlobKey(src){
+    const s = String(src||'');
+    // photoKey(길이 + 표본 해시)에 다른 자리에서 뽑은 표본 해시를 하나 더 붙여 겹칠 일을 없앤다.
+    const step = Math.max(1, Math.floor(s.length / 4000));
+    let h = (0x811c9dc5 ^ 0x5bd1e995) >>> 0;
+    for(let i = Math.floor(step/2); i < s.length; i += step){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    for(let i = Math.max(0, s.length-256); i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return AUTOSAVE_BLOB_PREFIX + photoKey(s) + '-' + h.toString(36);
+  }
+  // { refs: images 기록에 넣을 열쇠 목록, blobs: Map(열쇠 → 데이터) }
+  function buildProjectImagesRefs(){
+    const blobs = new Map();
+    const ref = src=>{ if(!src) return null; const k = autosaveBlobKey(src); blobs.set(k, src); return k; };
+    const refs = {
+      v: 2,
       drawings: drawings.map(d=>({
         id: d.id,
-        imgSrc: d.imgSrc,
-        photosByMarker: d.markers.filter(m=>m.photos && m.photos.length).map(m=>({ id:m.id, photos:m.photos })),
+        img: ref(d.imgSrc),
+        photosByMarker: d.markers.filter(m=>m.photos && m.photos.length).map(m=>({ id:m.id, photos:m.photos.map(ref) })),
       })),
     };
+    return { refs, blobs };
+  }
+  function imagesRecordBlobKeys(rec, into){
+    const data = rec && rec.data;
+    if(!data || data.v!==2 || !Array.isArray(data.drawings)) return into;
+    data.drawings.forEach(d=>{
+      if(d.img) into.add(d.img);
+      (d.photosByMarker||[]).forEach(p=> (p.photos||[]).forEach(k=>{ if(k) into.add(k); }));
+    });
+    return into;
+  }
+  // 저장소에 이미 있는 조각 열쇠 — 처음 한 번 읽어 두고, 쓰고 지울 때마다 맞춰 둔다.
+  let autosaveBlobKnownPromise = null;
+  function loadKnownBlobKeys(){
+    if(!autosaveBlobKnownPromise){
+      autosaveBlobKnownPromise = openAutosaveDB().then(db=> new Promise(resolve=>{
+        const tx = db.transaction(AUTOSAVE_STORE, 'readonly');
+        const req = tx.objectStore(AUTOSAVE_STORE).getAllKeys(IDBKeyRange.bound(AUTOSAVE_BLOB_PREFIX, AUTOSAVE_BLOB_RANGE_END));
+        req.onsuccess = ()=> resolve(new Set(req.result));
+        req.onerror = ()=> resolve(new Set());
+      })).catch(()=> new Set());
+    }
+    return autosaveBlobKnownPromise;
+  }
+  // 저장·정리는 한 줄로 세워 차례로 한다(겹치면 정리가 막 쓴 조각을 지울 수 있다).
+  let imagesSaveChain = Promise.resolve();
+  function queueImagesJob(job){
+    const run = imagesSaveChain.then(job, job);
+    imagesSaveChain = run.catch(()=>{});
+    return run;
+  }
+  function saveImagesNow(){
+    if(drawings.length===0) return Promise.resolve(true);
+    imagesDirty = false;
+    // 지금 이 순간의 모습을 잡아 둔다(줄을 기다리는 사이 바뀌면 그건 다음 저장 몫).
+    const slotId = currentAutosaveSlotId();
+    const { refs, blobs } = buildProjectImagesRefs();
+    return queueImagesJob(()=> loadKnownBlobKeys().then(known=>{
+      const entries = [];
+      blobs.forEach((src, k)=>{ if(!known.has(k)) entries.push([k, src]); });
+      entries.push([imagesKeyFor(slotId), { savedAt: Date.now(), data: refs }]);
+      return autosaveWriteEntries(entries).then(ok=>{
+        if(ok){
+          entries.forEach(([k])=>{ if(k.startsWith(AUTOSAVE_BLOB_PREFIX)) known.add(k); });
+          if(entries.length>1 || autosaveBlobGcNeeded) scheduleBlobGc();
+        } else {
+          imagesDirty = true; // 다음 30초 틱(runAutosaveTick)에서 다시 시도
+        }
+        return ok;
+      });
+    }));
+  }
+  // 정리 : 남아 있는 모든 images 기록과 지금 열린 작업이 가리키지 않는 조각을 지운다.
+  // 읽기와 지우기를 한 거래로 해서 그 사이 다른 쓰기가 끼지 못한다.
+  let blobGcTimer = null;
+  let autosaveBlobGcNeeded = true; // 앱을 켠 뒤 한 번은 정리(예전 실행에서 남은 조각)
+  const AUTOSAVE_BLOB_GC_DELAY_MS = 20000;
+  function scheduleBlobGc(delay){
+    autosaveBlobGcNeeded = true;
+    if(blobGcTimer) return;
+    blobGcTimer = setTimeout(()=>{ blobGcTimer = null; runBlobGc(); }, delay==null ? AUTOSAVE_BLOB_GC_DELAY_MS : delay);
+  }
+  function runBlobGc(){
+    if(blobGcTimer){ clearTimeout(blobGcTimer); blobGcTimer = null; }
+    return queueImagesJob(()=> Promise.all([openAutosaveDB(), autosaveReadIndex(), loadKnownBlobKeys()]).then(([db, slots, known])=> new Promise(resolve=>{
+      autosaveBlobGcNeeded = false;
+      const keep = new Set(buildProjectImagesRefs().blobs.keys());
+      const tx = db.transaction(AUTOSAVE_STORE, 'readwrite');
+      const st = tx.objectStore(AUTOSAVE_STORE);
+      const removed = [];
+      const recKeys = slots.map(s=> imagesKeyFor(s.id));
+      let left = recKeys.length + 1;
+      let allBlobKeys = [];
+      const done = ()=>{
+        if(--left>0) return;
+        allBlobKeys.forEach(k=>{ if(!keep.has(k)){ st.delete(k); removed.push(k); } });
+      };
+      const kq = st.getAllKeys(IDBKeyRange.bound(AUTOSAVE_BLOB_PREFIX, AUTOSAVE_BLOB_RANGE_END));
+      kq.onsuccess = ()=>{ allBlobKeys = kq.result; done(); };
+      recKeys.forEach(k=>{ const q = st.get(k); q.onsuccess = ()=>{ imagesRecordBlobKeys(q.result, keep); done(); }; });
+      tx.oncomplete = ()=>{ removed.forEach(k=> known.delete(k)); resolve(removed.length); };
+      tx.onerror = tx.onabort = ()=> resolve(0);
+    })).catch(()=> 0));
+  }
+  // v:2 images 기록의 열쇠를 실제 데이터로 바꿔 예전 모양({drawings:[{id,imgSrc,photosByMarker}]})으로 돌려준다.
+  // 찾지 못한 조각 수는 missing 으로 — 도면 그림이 없으면 imgSrc 가 null, 사진은 그 장만 빠진다.
+  function hydrateImagesRecord(rec){
+    if(!rec || !rec.data || rec.data.v!==2) return Promise.resolve({ record: rec, missing: 0 });
+    const keys = imagesRecordBlobKeys(rec, new Set());
+    return openAutosaveDB().then(db=> new Promise(resolve=>{
+      const got = new Map();
+      const tx = db.transaction(AUTOSAVE_STORE, 'readonly');
+      const st = tx.objectStore(AUTOSAVE_STORE);
+      keys.forEach(k=>{ const q = st.get(k); q.onsuccess = ()=>{ if(typeof q.result==='string') got.set(k, q.result); }; });
+      tx.oncomplete = ()=> resolve(got);
+      tx.onerror = tx.onabort = ()=> resolve(got);
+    })).catch(()=> new Map()).then(got=>{
+      let missing = 0;
+      const look = k=>{ if(!k) return null; const v = got.get(k); if(v==null){ missing++; return null; } return v; };
+      const data = {
+        drawings: rec.data.drawings.map(d=>({
+          id: d.id,
+          imgSrc: look(d.img),
+          photosByMarker: (d.photosByMarker||[]).map(p=>({ id: p.id, photos: (p.photos||[]).map(look).filter(Boolean) })),
+        })),
+      };
+      return { record: Object.assign({}, rec, { data }), missing };
+    });
   }
   // meta 스냅샷(마커·프로젝트 정보)과 images 스냅샷(imgSrc·photos)을 도면/마커 id로 짝지어
   // applyProjectData()가 기대하는 완전한 프로젝트 데이터 모양으로 합친다.
@@ -18279,18 +18420,15 @@
     if(imagesAutosaveTimer) clearTimeout(imagesAutosaveTimer);
     imagesAutosaveTimer = setTimeout(()=>{
       imagesAutosaveTimer = null;
-      if(drawings.length===0) return;
-      autosaveWriteKey(imagesKeyFor(currentAutosaveSlotId()), { savedAt: Date.now(), data: buildProjectImagesSnapshot() });
-      imagesDirty = false;
+      saveImagesNow();
     }, AUTOSAVE_IMAGES_DEBOUNCE_MS);
   }
   // 탭이 실제로 닫히는 시점(pagehide)에는 디바운스를 기다리면 마지막 이미지 변경이 유실될 수
   // 있으므로, 대기 중인 타이머가 있으면 취소하고 즉시 저장한다.
   function flushImagesAutosave(){
     if(imagesAutosaveTimer){ clearTimeout(imagesAutosaveTimer); imagesAutosaveTimer = null; }
-    if(!imagesDirty || drawings.length===0) return;
-    autosaveWriteKey(imagesKeyFor(currentAutosaveSlotId()), { savedAt: Date.now(), data: buildProjectImagesSnapshot() });
-    imagesDirty = false;
+    if(!imagesDirty || drawings.length===0) return Promise.resolve(true);
+    return saveImagesNow();
   }
   // 헤더의 "○분 전 자동저장됨" 표시 — 저장이 실제로 성공했는지까지는 확인하지 않고(자동저장 실패는
   // autosaveWriteKey의 실패 토스트가 별도로 알린다) 시도 시각을 그대로 쓴다. touchAutosaveSlot()에
@@ -18315,6 +18453,7 @@
     const savedAt = Date.now();
     autosaveWriteKey(metaKeyFor(slotId), { savedAt, data: buildProjectMetaSnapshot() });
     touchAutosaveSlot(slotId, savedAt, projectName);
+    if(imagesDirty && !imagesAutosaveTimer) saveImagesNow(); // 사진 저장이 실패했던 것 다시 시도
     updateStorageUsageLabel(); // 자동저장이 쌓이며 사용량이 바뀌므로 틱마다 표시도 갱신
     lastAutosaveAt = savedAt;
     updateAutosaveStatusLabel();
@@ -18382,11 +18521,16 @@
         const ok = confirm('현재 작업 중인 내용이 있습니다. 자동저장된 내용으로 덮어쓸까요?\n(지금 화면의 작업 내용은 사라집니다)');
         if(!ok) return;
       }
-      applyProjectData(chosen.data);
-      // chosen.data에 projectUuid가 없었다면(예전 이름 기반 슬롯) applyProjectData()가 방금 새
-      // uuid를 발급했다는 뜻 — 예전 슬롯은 이제 죽은 채로 남으므로 정리한다.
-      if(!chosen.data.projectUuid) cleanupLegacyAutosaveSlot(chosen.id);
       banner.remove();
+      const loading = chosen.load ? chosen.load() : Promise.resolve({ data: chosen.data, missing: 0 });
+      loading.then(({ data, missing })=>{
+        if(!data){ showToast('자동저장 내용을 읽지 못했습니다.'); return; }
+        applyProjectData(data);
+        if(missing>0) showToast(`자동저장에서 사진·도면 그림 ${missing}개를 찾지 못해 빼고 복구했습니다.`);
+        // data에 projectUuid가 없었다면(예전 이름 기반 슬롯) applyProjectData()가 방금 새
+        // uuid를 발급했다는 뜻 — 예전 슬롯은 이제 죽은 채로 남으므로 정리한다.
+        if(!data.projectUuid) cleanupLegacyAutosaveSlot(chosen.id);
+      });
     });
     banner.querySelector('#btnRecoveryDismiss').addEventListener('click', ()=>{
       // 지우지 않으면 새로고침할 때마다 같은 배너가 계속 다시 떠서 매번 무시를 눌러야 하므로,
@@ -18401,9 +18545,10 @@
       Promise.all(slots.map(s=>
         Promise.all([autosaveReadKey(metaKeyFor(s.id)), autosaveReadKey(imagesKeyFor(s.id))]).then(([metaRecord, imagesRecord])=>{
           if(!metaRecord || !metaRecord.data) return null;
-          const merged = mergeMetaAndImages(metaRecord, imagesRecord);
-          if(!merged || !Array.isArray(merged.drawings) || merged.drawings.length===0) return null;
-          return { id: s.id, projectName: s.projectName, savedAt: metaRecord.savedAt, data: merged };
+          if(!Array.isArray(metaRecord.data.drawings) || metaRecord.data.drawings.length===0) return null;
+          // 사진·도면 그림은 「복구하기」를 누를 때 읽는다(슬롯 5개의 사진을 미리 다 올리지 않게).
+          const load = ()=> hydrateImagesRecord(imagesRecord).then(({ record, missing })=>({ data: mergeMetaAndImages(metaRecord, record), missing }));
+          return { id: s.id, projectName: s.projectName, savedAt: metaRecord.savedAt, projectUuid: metaRecord.data.projectUuid, load };
         })
       )).then(candidates=>{
         const valid = candidates.filter(Boolean);
@@ -19104,6 +19249,9 @@
   // 검사(tests/*.mjs)가 도곽 치수와 저장 결과를 직접 확인할 수 있도록 필요한 것만 내어 둔다.
   // 다른 현장조사 앱의 __exDbg·__tiltDbg 와 같은 구실을 한다.
   window.__markerDbg = {
+    // 2026-12-01 자동저장 조각 저장·저장공간 초과 알림 (tests/test-1201.mjs)
+    t1201: { saveImagesNow, flushImagesAutosave, runBlobGc, runAutosaveTick, checkAutosaveRecovery, autosaveBlobKey, markImagesDirty, autosaveWriteEntries,
+      imagesKeyFor, metaKeyFor, AUTOSAVE_DB_NAME, AUTOSAVE_STORE, get imagesDirty(){ return imagesDirty; }, get currentProjectUuid(){ return currentProjectUuid; } },
     // 2026-11-30 2차 (tests/test-1130b.mjs)
     t1130b: { openLegendEdit, applyLegendEdit, legendTitleFor, legendLabelFor, overlayLegendItems, openMergeModal, runMerge, mergeOrderedItems,
       copyActiveDrawing, openPasteModal, pasteDrawingAs, startPastePlace, applyPastePlace, cancelPastePlace, composeDrawingImage, snapshotDrawing,
