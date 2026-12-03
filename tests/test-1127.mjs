@@ -128,7 +128,7 @@ await boot({ ua: ANDROID });
 eq(await ev(`__markerDbg.info.isMobileDevice()`), true, '안드로이드 태블릿으로 본다');
 await ev(`document.getElementById('btnEmptyAdd').click(); true`); await sleep(200);
 const pk = await ev(`(()=>{const p=document.getElementById('addDrawingPicker');return p?[...p.querySelectorAll('button')].map(b=>b.textContent.trim()):null})()`);
-ok(pk && pk.length === 3 && /이미지/.test(pk[0]) && /PDF/.test(pk[1]), '「도면 이미지 추가」 → 이미지 / PDF / 취소', pk);
+ok(pk && pk.length === 4 && /이미지/.test(pk[0]) && /PDF/.test(pk[1]) && /DXF/.test(pk[2]), '「도면 이미지 추가」 → 이미지 / PDF / DXF(12-03) / 취소', pk);
 await shot('1127-add-picker.png');
 eq(await ev(`[document.getElementById('addDrawingImageInput').accept, document.getElementById('addDrawingPdfInput').accept]`), ['image/*', 'application/pdf,.pdf'], '  이미지 칸은 image/* 만, PDF 칸은 PDF 만 받는다(캠코더가 안 섞임)');
 // PDF 고르면 PDF 칸이 열린다

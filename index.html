@@ -753,6 +753,40 @@
   .paste-choices button span{font-size:11.5px;color:var(--text-secondary);}
   .paste-place-bar{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;
     padding:8px 10px 8px 14px;border-radius:10px;background:var(--surface-1);border:1px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:12.5px;max-width:94vw;}
+  /* 캐드(DXF) (2026-12-03) */
+  .cad-status{font-size:12px;color:var(--text-secondary);line-height:1.5;}
+  .cad-status b{color:var(--text-primary);}
+  .cad-hint{font-size:11px;color:var(--text-secondary);line-height:1.55;margin-top:6px;}
+  .cad-ref-mode{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px;}
+  .cad-ref-grid{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px 10px;align-items:center;}
+  .cad-ref-grid label{display:flex;align-items:center;gap:6px;font-size:12.5px;}
+  .cad-ref-grid input{width:100%;min-width:0;box-sizing:border-box;}
+  .cad-ref-dist{grid-template-columns:1fr;}
+  .cad-ref-dot{font-weight:700;color:#d81b60;font-size:15px;}
+  .cad-ref-result{margin-top:10px;font-size:12px;color:var(--text-secondary);min-height:18px;line-height:1.5;}
+  .cad-ref-result.bad{color:#c62828;}
+  .cad-import-body{display:flex;gap:14px;align-items:stretch;}
+  .cad-import-left{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px;}
+  .cad-import-right{flex:0 0 250px;display:flex;flex-direction:column;min-width:0;}
+  .cad-import-modes{display:flex;flex-direction:column;gap:4px;}
+  .cad-import-modes .check-row{align-items:flex-start;}
+  .cad-import-modes .check-row.disabled{opacity:.45;pointer-events:none;}
+  .cad-preview-wrap{position:relative;border:1px solid var(--gridline);border-radius:8px;background:#fff;overflow:hidden;}
+  #cadImportPreview{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair;}
+  .cad-layer-head{display:flex;align-items:center;gap:6px;font-size:12.5px;margin-bottom:6px;}
+  .cad-layer-list{flex:1 1 auto;max-height:380px;overflow:auto;border:1px solid var(--gridline);border-radius:8px;padding:4px;}
+  .cad-layer-list label{display:flex;align-items:center;gap:6px;font-size:12px;padding:3px 4px;border-radius:5px;cursor:pointer;}
+  .cad-layer-list label:hover{background:var(--accent-soft);}
+  .cad-layer-list .sw{width:11px;height:11px;border-radius:2px;border:1px solid rgba(0,0,0,.25);flex:0 0 auto;}
+  .cad-layer-list .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .cad-layer-list .ct{color:var(--text-secondary);font-size:11px;}
+  .cad-layer-list .fz{font-size:10.5px;color:var(--text-secondary);}
+  .cad-import-count{font-size:12px;color:var(--text-secondary);}
+  @media (max-width: 760px){
+    .cad-import-body{flex-direction:column;}
+    .cad-import-right{flex:0 0 auto;}
+    .cad-layer-list{max-height:200px;}
+  }
   .wm-panel{margin:6px 0 0 18px;display:flex;flex-direction:column;gap:6px;}
   .wm-panel input[type=text]{width:100%;box-sizing:border-box;}
   .wm-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
@@ -1780,12 +1814,14 @@
         <div class="panel-title"><span class="zone">1</span>도면 목록</div>
         <div class="drawing-tabs" id="drawingTabs"></div>
         <label class="file-label" style="display:block;margin-top:8px;">
-          <button type="button" class="add-drawing-btn" id="btnAddDrawing" title="이미지(PNG·JPG 등)와 PDF를 넣을 수 있습니다. 여러 쪽짜리 PDF는 쪽마다 도면 한 장이 됩니다">+ 도면 추가 (이미지 · PDF)</button>
-          <input type="file" id="addDrawingInput" accept="image/*,application/pdf,.pdf" multiple />
+          <button type="button" class="add-drawing-btn" id="btnAddDrawing" title="이미지(PNG·JPG 등)·PDF·캐드 DXF 를 넣을 수 있습니다. 여러 쪽짜리 PDF는 쪽마다 도면 한 장이 됩니다. DXF 는 층(레이어)·영역을 골라 도면으로 만들고, 캐드 좌표가 자동으로 맞춰집니다">+ 도면 추가 (이미지 · PDF · DXF)</button>
+          <input type="file" id="addDrawingInput" accept="image/*,application/pdf,.pdf,.dxf" multiple />
           <!-- 휴대폰·태블릿용 : 이미지와 PDF 를 한 칸으로 받으면 안드로이드가 카메라·캠코더까지 섞인
                「작업 선택」 창을 띄우고, 「내 파일」에서는 PDF 가 안 보인다 → 따로 고르게 한다(2026-11-27) -->
           <input type="file" id="addDrawingImageInput" accept="image/*" multiple />
           <input type="file" id="addDrawingPdfInput" accept="application/pdf,.pdf" multiple />
+          <!-- 캐드 DXF (2026-12-03) — 휴대폰은 .dxf 의 파일 형식을 몰라 accept 로 거르면 파일이 안 보이는 기기가 있어 거르지 않는다 -->
+          <input type="file" id="addDrawingDxfInput" />
         </label>
         <!-- 도면(이미지)이 아예 없는 현장을 위한 길. 백지를 한 장 만들어 두면 그 위에 「그리기」로
              평면을 직접 그린 뒤, 이미지 도면과 똑같이 결함을 찍고 내보낼 수 있다. -->
@@ -1982,6 +2018,7 @@
               <button id="btnCropMode" class="tool settings-menu-item" title="도면 이미지의 일부만 남기고 잘라냅니다 (단축키 Shift+C)"><svg class="icon"><use href="#i-crop"/></svg> 자르기 (Shift+C)</button>
               <button id="btnRotateCCW" class="tool settings-menu-item" title="도면 이미지를 왼쪽으로 90° 회전 (단축키 Shift+L)"><svg class="icon"><use href="#i-rotate-ccw"/></svg> 좌회전 (Shift+L)</button>
               <button id="btnRotateCW" class="tool settings-menu-item" title="도면 이미지를 오른쪽으로 90° 회전 (단축키 Shift+R)"><svg class="icon"><use href="#i-rotate-cw"/></svg> 우회전 (Shift+R)</button>
+              <button id="btnCadRefMenu" class="tool settings-menu-item" title="도면 위의 두 점을 캐드 좌표와 맞춥니다 — 그러면 마킹·그린 선을 DXF 로 저장했을 때 원래 캐드 도면의 제자리에 놓입니다"><svg class="icon"><use href="#i-guide"/></svg> 캐드 기준점 맞추기</button>
               <button id="btnCoordGuide" class="tool settings-menu-item" title="10% 간격 점선 그리드와 커서 위치의 정확한 % 좌표를 보여줍니다. CSV에 좌표를 직접 입력할 때 참고하세요 (단축키 q)"><svg class="icon"><use href="#i-guide"/></svg> 좌표안내 (Q)</button>
               <label class="tool-slider" style="padding:4px 2px;" title="마커 아이콘(번호·기호)의 크기입니다. 화살표 끝(실제 결함 위치)을 고정한 채 커지고 작아지므로, 크기를 바꿔도 가리키는 지점은 움직이지 않습니다.">아이콘 크기
                 <button type="button" class="stepper-btn" id="btnSizeMinus" title="아이콘 크기 줄이기">−</button>
@@ -2417,6 +2454,25 @@
 
       <hr class="sep" />
 
+      <!-- 캐드(DXF) 주고받기 (2026-12-03) -->
+      <div>
+        <div class="panel-title">캐드(DXF)</div>
+        <div class="cad-status" id="cadStatusLine"></div>
+        <div class="sidebar-btn-grid" style="margin-top:6px;">
+          <button type="button" id="btnCadRefPick" style="width:100%;" title="도면 위 두 점을 누르고 그 점의 캐드 좌표를 적습니다(캐드에서 ID 명령으로 확인)"><svg class="icon"><use href="#i-guide"/></svg> 기준점 맞추기</button>
+          <label class="file-label" style="display:block;">
+            <button type="button" id="btnCadImportOverlay" style="width:100%;" title="DXF 의 선·글자를 지금 도면 위에 「그리기」 선으로 가져옵니다(기준점을 맞춘 도면만)"><svg class="icon"><use href="#i-download"/></svg> DXF 선 가져오기</button>
+            <input type="file" id="cadOverlayInput" />
+          </label>
+          <button type="button" id="btnCadExportCur" class="strong" style="width:100%;" title="지금 도면의 마킹·번호·그린 선을 DXF 로 저장합니다"><svg class="icon"><use href="#i-upload"/></svg> DXF로 저장 (현재 도면)</button>
+          <button type="button" id="btnCadExportAll" class="strong" style="width:100%;" title="기준점을 맞춘 모든 도면을 DXF 한 파일로 — 각 도면이 캐드 좌표 제자리에 놓이고, 층(레이어) 이름 앞에 도면 이름이 붙습니다"><svg class="icon"><use href="#i-archive"/></svg> DXF로 저장 (전체 도면)</button>
+        </div>
+        <div class="cad-hint">캐드 도면을 그대로 도면으로 쓰려면 「+ 도면 추가」에서 DXF 를 고르세요(좌표가 자동으로 맞습니다). DWG 는 캐드에서 「다른 이름으로 저장 → DXF」로 바꿔 넣습니다.
+          DXF 를 원래 도면에 넣을 때 : 저장한 DXF 를 열어 모두 선택 → 복사(Ctrl+C) → 원래 도면에서 <b>PASTEORIG</b>(원래 좌표에 붙여넣기).</div>
+      </div>
+
+      <hr class="sep" />
+
       <div>
         <!-- 여기부터는 "저장했을 때 어떻게 보이는가"에 대한 설정 — 작업 화면은 바뀌지 않는다. -->
         <div class="panel-title">저장 모양 (PNG·PDF)</div>
@@ -2571,6 +2627,87 @@
       <button type="button" data-paste="right"><b>오른쪽에 이어 붙이기</b><span>지금 도면 높이에 맞춰 오른쪽에 붙입니다</span></button>
       <button type="button" data-paste="below"><b>아래에 이어 붙이기</b><span>지금 도면 폭에 맞춰 아래에 붙입니다</span></button>
       <button type="button" data-paste="new"><b>새 도면으로</b><span>복사한 도면을 통째로 한 장 더 만듭니다(마킹 포함)</span></button>
+    </div>
+  </div>
+</div>
+<!-- 캐드 기준점 찍기 (2026-12-03) -->
+<div id="cadPickBar" class="paste-place-bar" style="display:none;">
+  <span id="cadPickText"></span>
+  <button type="button" class="tool" id="btnCadPickUndo" style="display:none;">↶ 점 다시</button>
+  <button type="button" class="tool" id="btnCadPickCancel">취소</button>
+</div>
+<div class="modal-backdrop" id="cadRefBackdrop" style="display:none;">
+  <div class="modal-panel" style="width:min(520px, 96vw);">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">캐드 기준점</div>
+        <div class="modal-sub">방금 누른 두 점이 캐드 도면에서 어디인지 적어 주세요. 캐드에서 <b>ID</b> 명령으로 그 점을 누르면 X, Y 가 나옵니다.</div>
+      </div>
+      <button type="button" id="btnCadRefClose" class="icon-btn" title="닫기"><svg class="icon icon-lg"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="cad-ref-mode">
+        <label class="check-row"><input type="radio" name="cadRefMode" value="xy" checked /> 두 점의 좌표를 안다</label>
+        <label class="check-row"><input type="radio" name="cadRefMode" value="dist" /> 두 점 사이 거리만 안다</label>
+      </div>
+      <div class="cad-ref-grid" id="cadRefXY">
+        <span class="cad-ref-dot">①</span><label>X <input type="text" inputmode="decimal" id="cadRefX1" /></label><label>Y <input type="text" inputmode="decimal" id="cadRefY1" /></label>
+        <span class="cad-ref-dot">②</span><label>X <input type="text" inputmode="decimal" id="cadRefX2" /></label><label>Y <input type="text" inputmode="decimal" id="cadRefY2" /></label>
+      </div>
+      <div class="cad-ref-grid cad-ref-dist" id="cadRefDist" style="display:none;">
+        <label>① ~ ② 거리 <input type="text" inputmode="decimal" id="cadRefDistVal" /></label>
+        <span class="cad-hint" style="margin:0;">① 이 캐드의 (0, 0) 에, 도면 방향 그대로 놓입니다 — 캐드에서 옮기기(MOVE)로 제자리에 맞추세요.</span>
+      </div>
+      <div class="cad-ref-result" id="cadRefResult"></div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" id="btnCadRefClear" class="danger" style="display:none;">기준점 지우기</button>
+      <span style="flex:1"></span>
+      <button type="button" id="btnCadRefRepick">다시 찍기</button>
+      <button type="button" class="primary" id="btnCadRefSave">저장</button>
+    </div>
+  </div>
+</div>
+<div class="modal-backdrop" id="cadImportBackdrop" style="display:none;">
+  <div class="modal-panel" style="width:min(980px, 97vw);">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="cadImportTitle">캐드 도면(DXF) 가져오기</div>
+        <div class="modal-sub" id="cadImportSub"></div>
+      </div>
+      <button type="button" id="btnCadImportClose" class="icon-btn" title="닫기"><svg class="icon icon-lg"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body cad-import-body">
+      <div class="cad-import-left">
+        <div class="cad-import-modes">
+          <label class="check-row"><input type="radio" name="cadImportMode" value="new" checked /> <span><b>새 도면으로</b> — 그림으로 그려 도면 한 장을 만든다(좌표 자동)</span></label>
+          <label class="check-row" id="cadImportOverlayRow"><input type="radio" name="cadImportMode" value="overlay" /> <span><b>지금 도면 위에 선으로</b> — 「그리기」 선·글자로 가져와 고칠 수 있다</span></label>
+        </div>
+        <div class="cad-preview-wrap"><canvas id="cadImportPreview"></canvas></div>
+        <div class="cad-hint" id="cadImportHint"></div>
+      </div>
+      <div class="cad-import-right">
+        <div class="cad-layer-head">
+          <b>층(레이어)</b>
+          <span style="flex:1"></span>
+          <button type="button" class="tool" id="btnCadLayersAll">모두</button>
+          <button type="button" class="tool" id="btnCadLayersNone">없음</button>
+        </div>
+        <div class="cad-layer-list" id="cadLayerList"></div>
+        <label class="tool-slider" style="margin-top:8px;">선 색
+          <select id="cadImportColor"><option value="mono" selected>흑백(마킹이 잘 보임)</option><option value="color">캐드 색 그대로</option></select>
+        </label>
+        <label class="tool-slider" id="cadImportResRow" style="margin-top:6px;">그림 크기(긴 변)
+          <select id="cadImportRes"><option value="2400">2400px</option><option value="3200" selected>3200px</option><option value="4800">4800px(크게)</option></select>
+        </label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <span class="cad-import-count" id="cadImportCount"></span>
+      <span style="flex:1"></span>
+      <button type="button" id="btnCadRegionReset">영역 : 전체</button>
+      <button type="button" id="btnCadImportCancel">취소</button>
+      <button type="button" class="primary" id="btnCadImportRun">가져오기</button>
     </div>
   </div>
 </div>
@@ -3006,6 +3143,8 @@
 <!-- 손글씨 입력 (퀵입력 시트의 필기 상자 · 숫자 인식 모델 · 구글/Claude 변환). ink/ink.js 머리말 참고 -->
 <script src="ink/digits-model.js"></script>
 <script src="ink/ink.js"></script>
+<!-- 캐드(DXF) 읽기·쓰기 (2026-12-03) -->
+<script src="cad/cad.js"></script>
 <script>
 (function(){
   "use strict";
@@ -3625,6 +3764,7 @@
     pop.innerHTML = '<div class="adp-title">도면 추가</div>'
       + '<button type="button" data-k="image">🖼 이미지 (사진·갤러리)</button>'
       + '<button type="button" data-k="pdf">📄 PDF 파일</button>'
+      + '<button type="button" data-k="dxf">📐 캐드 도면 (DXF)</button>'
       + '<button type="button" data-k="cancel" class="adp-cancel">취소</button>';
     document.body.appendChild(pop);
     const back = document.createElement('div');
@@ -3636,6 +3776,7 @@
       closeAddDrawingPicker();
       if(b.dataset.k === 'image') document.getElementById('addDrawingImageInput').click();
       else if(b.dataset.k === 'pdf') document.getElementById('addDrawingPdfInput').click();
+      else if(b.dataset.k === 'dxf') document.getElementById('addDrawingDxfInput').click();
     });
   }
   function closeAddDrawingPicker(){
@@ -3909,7 +4050,7 @@
   // 배포할 때 아래 두 값을 손으로 갱신한다. APP_BUILD 는 service-worker.js 의 CACHE_VERSION 과
   // 같아야 한다(tests/test-1123d.mjs 가 대조). 「설정」 맨 아래와 결함 목록 아래에 보여, 폰에 새 버전이
   // 떴는지 사용자가 바로 확인할 수 있다(2026-11-23 — 예전 표기 "Ver 2.5 (2026-10-19)" 는 갱신이 멈춰 있었다).
-  const APP_BUILD = 'sc33';
+  const APP_BUILD = 'sc34';
   const APP_BUILD_DATE = '2026-11-30';
   // "미저장 변경사항이 있는가"를 매번 전체 스냅샷을 JSON.stringify해서 비교하면(특히 사진·도면
   // 이미지가 많을 때) beforeunload/자동저장 틱마다 무거운 직렬화가 반복된다. 대신 마커·도면·프로젝트
@@ -5091,6 +5232,7 @@
     if(sketchTextEditor) closeSketchTextEditor(true); // 입력 중이던 글자는 원래 도면에 확정하고 넘어간다
     pendingRectCreate = null; eraseCursorPt = null; pendingAction = null;
     if(typeof pastePlace !== 'undefined' && pastePlace){ pastePlace = null; const pb = document.getElementById('pastePlaceBar'); if(pb) pb.style.display = 'none'; }
+    if(typeof cadPick !== 'undefined' && cadPick){ cadPick = null; const cb = document.getElementById('cadPickBar'); if(cb) cb.style.display = 'none'; }
     activeDrawingId = id;
     selectedIds = new Set();
     clearSketchSelection(); // 고른 획 id는 그 도면 안에서만 뜻이 있다
@@ -5816,9 +5958,15 @@
     const files = Array.from(fileList||[]);
     const pdfs = files.filter(isPdfFile);
     const images = files.filter(f=> /^image\//.test(f.type));
+    const dxfs = files.filter(isDxfFile);   // 캐드 DXF (2026-12-03) — 층·영역을 고르는 창이 있어 한 번에 하나씩
     if(images.length>0) addImagesFromFiles(images);
     if(pdfs.length>0) addPdfFiles(pdfs);
-    return images.length + pdfs.length;
+    if(dxfs.length>0){
+      openCadImport(dxfs[0], 'new');
+      if(dxfs.length>1) showToast(`DXF 는 한 번에 하나씩 가져옵니다 — 「${dxfs[0].name}」부터 엽니다.`);
+    }
+    if(dxfs.length===0 && files.some(f=> /\.dwg$/i.test(f.name||''))) showToast('DWG 는 바로 읽지 못합니다 — 캐드에서 「다른 이름으로 저장 → DXF」로 바꿔 넣어 주세요.');
+    return images.length + pdfs.length + dxfs.length;
   }
 
   // ---------- 스케치(현장 그리기) ----------
@@ -7808,6 +7956,7 @@
     updateBranchButtonsUI();
     drawInteractionOverlay(ctx, w, h);
     drawPastePlaceOverlay(ctx, w, h);
+    drawCadPickOverlay(ctx, w, h);
     drawCoordGuideOverlay(ctx, w, h);
   }
 
@@ -8466,6 +8615,7 @@
       // 자르기·회전은 스케치 좌표까지 다시 계산하므로(remapSketchForCrop/Rotate), 되돌릴 때
       // 이미지만 돌아오고 그려둔 선은 옮겨진 채로 남지 않도록 여기에도 함께 담는다.
       sketch: cloneSketchForUndo(d.sketch),
+      cad: cloneCadRef(d.cad),   // 캐드 기준점도 그림과 함께 옮겨지므로(2026-12-03)
     });
     if(undoStack.length>60) undoStack.shift();
     trimImageEntries(undoStack);
@@ -8480,7 +8630,7 @@
     undoStack.push({ type:'multiImage', entries: targetDrawings.map(d=>({
       drawingId: d.id, imgSrc: d.imgSrc, naturalW: d.naturalW, naturalH: d.naturalH,
       baseW: d.baseW, baseH: d.baseH,
-      markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch),
+      markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), cad: cloneCadRef(d.cad),
     })) });
     if(undoStack.length>60) undoStack.shift();
     trimImageEntries(undoStack);
@@ -8501,7 +8651,7 @@
       const d2 = drawings.find(x=>x.id===en.drawingId); if(!d2) return;
       opposite.push({ drawingId:d2.id, imgSrc:d2.imgSrc, naturalW:d2.naturalW, naturalH:d2.naturalH,
         baseW:d2.baseW, baseH:d2.baseH,
-        markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch) });
+        markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch), cad: cloneCadRef(d2.cad) });
       pending++;
       const img = new Image();
       img.onload = img.onerror = ()=>{
@@ -8510,6 +8660,7 @@
         d2.baseW = en.baseW; d2.baseH = en.baseH;
         d2.markers = en.markers;
         if(en.sketch) d2.sketch = en.sketch;
+        if('cad' in en) d2.cad = cloneCadRef(en.cad);
         pending--;
         finish();
       };
@@ -8591,7 +8742,7 @@
     const d = drawings.find(x=>x.id===last.drawingId); if(!d){ undo(); return; }
     if(last.type==='image'){
       redoStack.push({ type:'image', drawingId:d.id, imgSrc:d.imgSrc, naturalW:d.naturalW, naturalH:d.naturalH,
-        baseW:d.baseW, baseH:d.baseH, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch) });
+        baseW:d.baseW, baseH:d.baseH, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), cad: cloneCadRef(d.cad) });
       trimImageEntries(redoStack);
       if(redoStack.length>60) redoStack.shift();
       const img = new Image();
@@ -8601,6 +8752,7 @@
         d.baseW = last.baseW; d.baseH = last.baseH;
         d.markers = last.markers;
         if(last.sketch) d.sketch = last.sketch;
+        if('cad' in last) d.cad = cloneCadRef(last.cad);
         markImagesDirty();
         if(d.id===activeDrawingId){ selectedIds = new Set(); renderCanvas(); renderTable(); }
       };
@@ -8656,7 +8808,7 @@
     const d = drawings.find(x=>x.id===next.drawingId); if(!d){ redo(); return; }
     if(next.type==='image'){
       undoStack.push({ type:'image', drawingId:d.id, imgSrc:d.imgSrc, naturalW:d.naturalW, naturalH:d.naturalH,
-        baseW:d.baseW, baseH:d.baseH, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch) });
+        baseW:d.baseW, baseH:d.baseH, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), cad: cloneCadRef(d.cad) });
       trimImageEntries(undoStack);
       if(undoStack.length>60) undoStack.shift();
       const img = new Image();
@@ -8666,6 +8818,7 @@
         d.baseW = next.baseW; d.baseH = next.baseH;
         d.markers = next.markers;
         if(next.sketch) d.sketch = next.sketch;
+        if('cad' in next) d.cad = cloneCadRef(next.cad);
         markImagesDirty();
         if(d.id===activeDrawingId){ selectedIds = new Set(); renderCanvas(); renderTable(); }
       };
@@ -12854,6 +13007,7 @@
         // 그려둔 선도 마커와 같은 기준(도면 대비 %)이라, 같은 자리에서 함께 새 영역 기준으로 옮긴다.
         // d.naturalW/H를 갱신하기 "전에" 호출해야 한다 — 옛 크기를 기준으로 환산해야 하기 때문.
         d.sketch = remapSketchForCrop(d, nx, ny, nw, nh);
+        d.cad = remapCadRef(d.cad, p=> ({ x: (p.x/100*d.naturalW - nx)/nw*100, y: (p.y/100*d.naturalH - ny)/nh*100 }));
         d.imgSrc = newSrc; d.imgEl = newImg; d.naturalW = nw; d.naturalH = nh;
         const fit = fitBaseSize(nw, nh);
         d.baseW = fit.baseW; d.baseH = fit.baseH;
@@ -13036,6 +13190,7 @@
         return out;
       });
       nd.sketch = remapSketchForCrop(d, nx, ny, nw, nh).map(s=> Object.assign({}, s, { id: newSketchId() }));
+      nd.cad = remapCadRef(d.cad, p=> ({ x: (p.x/100*d.naturalW - nx)/nw*100, y: (p.y/100*d.naturalH - ny)/nh*100 }));
       drawings.push(nd);
       pushAddDrawingUndo(nd);
       renumberDrawingMarkers(nd, {silent:true});
@@ -13105,6 +13260,7 @@
       });
       // 마커와 완전히 같은 rotPt를 넘겨 그려둔 선도 함께 돌린다(두 벌로 나누면 언젠가 어긋난다).
       d.sketch = remapSketchForRotate(d.sketch, deltaDeg, rotPt);
+      d.cad = remapCadRef(d.cad, p=>{ const r = rotPt(p.x/100, p.y/100); return { x: r.x*100, y: r.y*100 }; });
       d.imgSrc = newSrc; d.imgEl = newImg; d.naturalW = nw; d.naturalH = nh;
       const fit = fitBaseSize(nw, nh);
       d.baseW = fit.baseW; d.baseH = fit.baseH;
@@ -16050,6 +16206,7 @@
         nd.imgScale = (typeof dd.imgScale==='number' && dd.imgScale>0) ? clamp(dd.imgScale, IMG_SCALE_RANGE[0], IMG_SCALE_RANGE[1]) : null;
         nd.presetName = dd.presetName || nd.presetName; // 없으면 buildDrawingFromImage가 넣어둔 "지금 프리셋" 유지(구버전 파일 호환)
         nd.floor = typeof dd.floor === 'string' ? dd.floor.trim().slice(0, 40) : '';   // 도면의 층수(2026-11-19)
+        nd.cad = sanitizeCadRef(dd.cad);   // 캐드 기준점(2026-12-03) — 없는 예전 파일은 null
         drawings.push(nd);
         settled++; finishIfDone();
       };
@@ -16082,7 +16239,7 @@
       iconSizeMult: iconSizeMult,
       seriesPresetName: activePresetName,
       seriesSnapshot: DEFECT_TYPES,
-      drawings: drawings.map(d=>({ id:d.id, name:d.name, surveyLocation:d.surveyLocation||'', floor:d.floor||'', imgSrc:d.imgSrc, markers:d.markers, sketch:d.sketch||[], isBlank:!!d.isBlank, legendPct:d.legendPct||null, legendFramePct:d.legendFramePct||null, legendScale:d.legendScale||null, imgScale:d.imgScale||null, presetName:d.presetName||null, legendTitle:d.legendTitle||'', legendLabels:d.legendLabels||null }))
+      drawings: drawings.map(d=>({ id:d.id, name:d.name, surveyLocation:d.surveyLocation||'', floor:d.floor||'', imgSrc:d.imgSrc, markers:d.markers, sketch:d.sketch||[], isBlank:!!d.isBlank, legendPct:d.legendPct||null, legendFramePct:d.legendFramePct||null, legendScale:d.legendScale||null, imgScale:d.imgScale||null, presetName:d.presetName||null, legendTitle:d.legendTitle||'', legendLabels:d.legendLabels||null, cad:d.cad||null }))
     };
   }
 
@@ -16099,7 +16256,7 @@
   function shortTypeLabel(label){ return String(label||'').replace(/^(수직|수평)부재/, '$1'); }
 
   // ---------- 이벤트 바인딩 ----------
-  ['addDrawingInput','addDrawingImageInput','addDrawingPdfInput'].forEach(id=>
+  ['addDrawingInput','addDrawingImageInput','addDrawingPdfInput','addDrawingDxfInput'].forEach(id=>
     document.getElementById(id).addEventListener('change', e=>{ addDrawingFiles(e.target.files); e.target.value=''; }));
   document.getElementById('btnAddDrawing').addEventListener('click', e=> openAddDrawingPicker(e.currentTarget));
 
@@ -16844,6 +17001,9 @@
       if(isMergeOpen()){ e.preventDefault(); closeMergeModal(); return; }
       if(isPasteOpen()){ e.preventDefault(); closePasteModal(); return; }
       if(pastePlace){ e.preventDefault(); cancelPastePlace(); return; }
+      if(isCadImportOpen()){ e.preventDefault(); closeCadImport(); return; }
+      if(isCadRefOpen()){ e.preventDefault(); closeCadRefModal(); cadRefEdit = null; return; }
+      if(cadPick){ e.preventDefault(); cancelCadPick(); return; }
       // 「모든 도면 자르기」 미리보기는 자르기 모드 위에 뜬다 — 자르기보다 먼저 닫아야 한다.
       if(isCropAllOpen()){ e.preventDefault(); closeCropAllModal(); return; }
       if(cropMode){ e.preventDefault(); exitCropMode(); return; }
@@ -17141,6 +17301,8 @@
 
     // 복사한 도면을 지금 도면 위에 놓는 중 — 조각을 끌어 옮기거나 크기만 바꾼다
     if(pastePlace && pastePlacePointerDown(d, p, e)) return;
+    // 캐드 기준점 찍는 중 — 누른 자리가 기준점(2026-12-03)
+    if(cadPick && cadPickPointerDown(d, p, e)) return;
 
     // 「+ 가지」를 누른 뒤 = 이번에 누르는 자리가 새 가지 인출선의 끝이다. 누른 채 끌면 이어서 맞춘다.
     if(branchPlace){
@@ -17856,6 +18018,7 @@
   }
   function openExportModal(){
     const b = document.getElementById('exportBackdrop'); if(!b) return;
+    renderCadStatus();
     b.style.display = 'flex';
   }
   function closeExportModal(){
@@ -17916,7 +18079,7 @@
       const csv = files.find(f=> /\.csv$/i.test(f.name));
       if(csv && drawings.length>0){ importCSVFile(csv); return; }
       if(addDrawingFiles(files) === 0){
-        showToast('이미지 파일(PNG·JPG 등), PDF, 프로젝트 파일(.json), CSV 파일만 받을 수 있습니다.');
+        showToast('이미지 파일(PNG·JPG 등), PDF, 캐드 DXF, 프로젝트 파일(.json), CSV 파일만 받을 수 있습니다.');
       }
     });
     // 캡처 도구나 다른 프로그램에서 복사한 이미지를 Ctrl+V로 바로 도면에 넣는다.
@@ -18356,7 +18519,7 @@
         id: d.id, name: d.name, surveyLocation: d.surveyLocation||'', floor: d.floor||'', legendPct: d.legendPct||null,
         legendFramePct: d.legendFramePct||null, imgScale: d.imgScale||null,
         legendScale: d.legendScale||null, presetName: d.presetName||null,
-        legendTitle: d.legendTitle||'', legendLabels: d.legendLabels||null,
+        legendTitle: d.legendTitle||'', legendLabels: d.legendLabels||null, cad: d.cad||null,
         // 그린 선은 벡터라 이 "가벼운 메타" 쪽에 실린다 — 30초 주기 자동저장에 그대로 따라오고,
         // 무거운 이미지 저장(imagesDirty)을 건드리지 않는다.
         sketch: d.sketch||[], isBlank: !!d.isBlank,
@@ -18948,6 +19111,7 @@
       legendTitle: d.legendTitle || '', legendLabels: d.legendLabels ? Object.assign({}, d.legendLabels) : null,
       markers: cloneMarkersForUndo(d.markers || []),
       sketch: cloneSketchForUndo(d.sketch || []),
+      cad: cloneCadRef(d.cad),
     };
   }
   // keepIds : 붙여넣기 대상 도면 자신 — 마킹 id·고유번호를 그대로 둔다(사진 메모·연결이 끊기지 않게)
@@ -18955,11 +19119,14 @@
     const rOut = markerRadiusNatural({ naturalW: W, naturalH: H });
     const shortOut = Math.max(1, Math.min(W, H));
     const markers = [], sketch = [];
-    items.forEach(it=>{
+    let cad = null;
+    items.forEach((it, itemIdx)=>{
       const s = it.snap, k = it.k;
       const sw = s.naturalW, sh = s.naturalH;
       const fx = v=> (it.x + v/100*sw*k) / W * 100;
       const fy = v=> (it.y + v/100*sh*k) / H * 100;
+      // 캐드 기준점 : 붙여넣기 대상(keepIds) 또는 합치기의 첫 도면 것만 이어받는다 — 조각마다 기준이 다를 수 있다
+      if(!cad && s.cad && (it.keepIds || itemIdx === 0)) cad = remapCadRef(s.cad, p=> ({ x: fx(p.x), y: fy(p.y) }));
       const lf = markerRadiusNatural(s) * k / rOut;
       const sf = Math.min(sw, sh) * k / shortOut;
       const idMap = new Map();
@@ -18992,7 +19159,7 @@
         sketch.push(o);
       });
     });
-    return { markers, sketch };
+    return { markers, sketch, cad };
   }
   // items 의 x·y·k 는 아무 단위(배치 단위)로 줘도 된다 — 바깥 경계를 0 기준으로 옮기고, 긴 변이 상한을
   // 넘으면 통째로 줄인 뒤 그림을 만든다. 돌려주는 것 : Promise<{ src, img, W, H, markers, sketch }>
@@ -19028,7 +19195,7 @@
     pushImageUndo(d);
     d.imgSrc = res.src; d.imgEl = res.img; d.naturalW = res.W; d.naturalH = res.H;
     const fit = fitBaseSize(res.W, res.H); d.baseW = fit.baseW; d.baseH = fit.baseH;
-    d.markers = res.markers; d.sketch = res.sketch;
+    d.markers = res.markers; d.sketch = res.sketch; d.cad = res.cad || null;
     d.legendPct = null; d.legendFramePct = null;   // 그림 크기가 바뀌었으니 범례는 기본 자리로
     renumberDrawingMarkers(d, { silent:true });
     markImagesDirty();
@@ -19037,7 +19204,7 @@
   }
   function addComposedDrawing(res, name, base){
     const nd = buildDrawingFromImage(res.img, res.src, name);
-    nd.markers = res.markers; nd.sketch = res.sketch;
+    nd.markers = res.markers; nd.sketch = res.sketch; nd.cad = res.cad || null;
     if(base){
       if(base.presetName) nd.presetName = base.presetName;
       nd.floor = base.floor || '';
@@ -19337,6 +19504,781 @@
   loadSketchTextBoxPrefs(); // 글상자 테두리(넣을지·무슨 색)도 지난번에 맞춰 둔 값으로 시작한다
   loadCropRatio(); syncCropRatioUI(); // 자르기 비율도 지난번에 고른 값 그대로
   renderGridDivUI();
+  // ======================================================================
+  // 캐드(DXF) 주고받기 (2026-12-03)
+  // ----------------------------------------------------------------------
+  // 도면 그림(px, 아래로 +y)과 캐드 좌표(위로 +Y)를 두 점으로 잇는다 — 닮음 변환(이동·회전·배율) 하나.
+  //   d.cad = { p:[{x,y},{x,y}] 도면 그림 % · c:[{X,Y},{X,Y}] 캐드 좌표 · src:'manual'|'dxf' · file? }
+  // 점을 % 로 들고 있어서, 자르기·회전·합치기 때 마커·그린 선과 똑같이 옮겨 주기만 하면 맞음이 유지된다.
+  //   · 내보내기 : 마킹·번호·그린 선 → DXF(R12). 층(레이어)은 계열마다(색은 계열 색), 그린 선은 「그리기」.
+  //   · 가져오기 : DXF → 새 도면(그림으로 그림 + 기준점 자동) 또는 지금 도면 위 「그리기」 선.
+  // 읽기·쓰기 자체는 cad/cad.js(window.Cad).
+  // ======================================================================
+  function sanitizeCadRef(raw){
+    if(!raw || typeof raw !== 'object' || !Array.isArray(raw.p) || !Array.isArray(raw.c) || raw.p.length !== 2 || raw.c.length !== 2) return null;
+    const P = raw.p.map(q=> ({ x: Number(q && q.x), y: Number(q && q.y) }));
+    const C = raw.c.map(q=> ({ X: Number(q && q.X), Y: Number(q && q.Y) }));
+    if(![P[0].x, P[0].y, P[1].x, P[1].y, C[0].X, C[0].Y, C[1].X, C[1].Y].every(Number.isFinite)) return null;
+    if(Math.hypot(P[0].x-P[1].x, P[0].y-P[1].y) < 1e-6 || Math.hypot(C[0].X-C[1].X, C[0].Y-C[1].Y) < 1e-9) return null;
+    const out = { p: P, c: C, src: raw.src === 'dxf' ? 'dxf' : 'manual' };
+    if(typeof raw.file === 'string' && raw.file) out.file = raw.file.slice(0, 120);
+    return out;
+  }
+  function cloneCadRef(c){ return c ? sanitizeCadRef(JSON.parse(JSON.stringify(c))) : null; }
+  function remapCadRef(c, fn){
+    const o = cloneCadRef(c); if(!o) return null;
+    o.p = o.p.map(q=> fn(q));
+    return sanitizeCadRef(o);
+  }
+  // 그림 px ↔ 캐드. 기준점이 없으면 그림 1px = 캐드 1, 그림 왼쪽 아래가 원점.
+  function cadSimFor(d){
+    const c = d && d.cad;
+    if(c && window.Cad){
+      const sim = Cad.makeSim([c.p[0].x/100*d.naturalW, c.p[0].y/100*d.naturalH], [c.p[1].x/100*d.naturalW, c.p[1].y/100*d.naturalH],
+        [c.c[0].X, c.c[0].Y], [c.c[1].X, c.c[1].Y]);
+      if(sim) return sim;
+    }
+    return Cad.simFromAB([1, 0], [0, d.naturalH]);
+  }
+  function cadReady(){
+    if(window.Cad) return true;
+    showToast('캐드 기능을 불러오지 못했습니다 — 인터넷에 한 번 연결한 뒤 앱을 다시 열어 주세요.');
+    return false;
+  }
+  function cadFmt(v){
+    const a = Math.abs(v);
+    const s = a >= 1000 ? v.toFixed(0) : a >= 10 ? v.toFixed(2) : a >= 0.01 ? v.toFixed(4) : v.toPrecision(3);
+    return s.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+  }
+
+  // ---------- 내보내기 ----------
+  const CAD_TEXT_H = 0.72;   // 캔버스 글꼴 크기(em) → 캐드 글자 높이(대문자 높이). cad.js 의 TEXT_EM_PER_H 와 짝
+  let cadMeasureCtx = null;
+  function cadMeasure(){ if(!cadMeasureCtx) cadMeasureCtx = document.createElement('canvas').getContext('2d'); return cadMeasureCtx; }
+  function cadLeader(W, layer, type, pts, r, T){
+    const F = (x, y)=> T.fwd(x, y);
+    const n = pts.length; if(n < 2) return;
+    const tip = pts[n-1], prev = pts[n-2];
+    const lastLen = Math.hypot(tip.x-prev.x, tip.y-prev.y);
+    const headLen = r*0.85, headAngle = 22*Math.PI/180;
+    const hr = lastLen > 0.01 ? Math.atan2(tip.y-prev.y, tip.x-prev.x) : 0;
+    const pull = type.endStyle === 'arrow' ? Math.min(headLen*0.6, Math.max(0, lastLen-0.5)) : 0;
+    const line = pts.slice(0, n-1).map(p=> F(p.x, p.y));
+    line.push(F(tip.x - Math.cos(hr)*pull, tip.y - Math.sin(hr)*pull));
+    W.poly(layer, line, false);
+    if(type.endStyle === 'arrow'){
+      const a1 = hr + Math.PI - headAngle, a2 = hr + Math.PI + headAngle;
+      W.solid(layer, [F(tip.x, tip.y), F(tip.x + Math.cos(a1)*headLen, tip.y + Math.sin(a1)*headLen), F(tip.x + Math.cos(a2)*headLen, tip.y + Math.sin(a2)*headLen)]);
+    } else {
+      W.disk(layer, F(tip.x, tip.y), r*0.34*T.k);
+    }
+  }
+  function cadBadge(W, layer, type, bx, by, r, label, numRot, T){
+    const F = (x, y)=> T.fwd(x, y), k = T.k;
+    const has = label !== undefined && label !== null && label !== '';
+    const shape = type.badgeShape || 'circle';
+    const rot = T.angle(numRot || 0);
+    if(shape === 'text'){
+      if(has) W.text(layer, F(bx, by), Math.round(r*1.05)*CAD_TEXT_H*k, String(label), rot, 0, 1, 2);
+      return;
+    }
+    if(shape === 'box'){
+      const fs = Math.round(r*0.95);
+      const mc = cadMeasure();
+      mc.font = `700 ${fs}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      const tw = has ? mc.measureText(String(label)).width : 0;
+      const padX = Math.max(4, r*0.32);
+      const bw = Math.max(r*1.6, tw + padX*2), bh = Math.max(r*1.15, fs*1.35);
+      W.poly(layer, [[-bw/2,-bh/2],[bw/2,-bh/2],[bw/2,bh/2],[-bw/2,bh/2]].map(q=>{
+        const t = rotateAroundPt(bx+q[0], by+q[1], bx, by, numRot || 0); return F(t.x, t.y);
+      }), true);
+      if(has) W.text(layer, F(bx, by), fs*CAD_TEXT_H*k, String(label), rot, 0, 1, 2);
+      return;
+    }
+    const ringW = Math.max(1.6, r*0.24), ringR = Math.max(1, r - ringW/2);
+    W.circle(layer, F(bx, by), ringR*k);
+    if(has) W.text(layer, F(bx, by), Math.round(r*1.0)*CAD_TEXT_H*k, String(label), rot, 0, 1, 2);
+  }
+  // 범위 마커의 빗금 — 화면(drawHatchInRect)과 같은 간격·방향, 사각형 안쪽만 잘라서
+  function cadHatch(W, layer, type, R, r, toCad, k){
+    const hatch = type.hatch || 'diagonal';
+    if(hatch === 'none') return;
+    const step = Math.max(4, r*0.42);
+    const cx = R.x + R.w/2, cy = R.y + R.h/2;
+    const diag = Math.hypot(R.w, R.h)*2 + step*2;
+    if(hatch === 'dot'){
+      const dotR = Math.max(1, r*0.09);
+      let n = 0;
+      for(let y=cy-diag; y<=cy+diag; y+=step) for(let x=cx-diag; x<=cx+diag; x+=step){
+        if(x < R.x || x > R.x+R.w || y < R.y || y > R.y+R.h) continue;
+        if(++n > 4000) return;
+        W.disk(layer, toCad(x, y), dotR*k);
+      }
+      return;
+    }
+    // dir +1 : x − y = c (화면의 ↘ 빗금) · −1 : x + y = c (교차의 ↙)
+    const seg = (c, dir)=>{
+      let y0, y1;
+      if(dir > 0){ y0 = Math.max(R.y, R.x - c); y1 = Math.min(R.y + R.h, R.x + R.w - c); }
+      else { y0 = Math.max(R.y, c - R.x - R.w); y1 = Math.min(R.y + R.h, c - R.x); }
+      if(y1 - y0 <= 1e-9) return;
+      const X = y=> dir > 0 ? y + c : c - y;
+      W.poly(layer, [toCad(X(y0), y0), toCad(X(y1), y1)], false);
+    };
+    for(let off=-diag; off<=diag; off+=step) seg(cx - cy + off, 1);
+    if(hatch === 'cross') for(let off=-diag; off<=diag; off+=step) seg(cx + cy + off, -1);
+  }
+  function cadMarkerEntities(W, d, T, pre){
+    const w = d.naturalW, h = d.naturalH, r = markerRadiusNatural(d);
+    const F = (x, y)=> T.fwd(x, y);
+    const hideStatus = !isStatusExportShown();
+    let n = 0;
+    d.markers.forEach((m, idx)=>{
+      if(hideStatus && isStatusPhotoKey(m.typeKey)) return;   // 「현황사진 마킹」을 끈 저장(PNG·PDF 와 같게)
+      const type = getType(m.typeKey);
+      const layer = W.layer(pre + (isStatusPhotoKey(m.typeKey) ? '현황_' : '결함_') + type.label, Cad.hexToAci(type.color));
+      const label = formatMarkerLabel(m, idx, d);
+      const bx = m.xPct/100*w, by = m.yPct/100*h;
+      if(type.endStyle === 'rect'){
+        const R = markerRectPx(m, w, h), ang = m.rectAngle || 0;
+        const toCad = (x, y)=>{ const t = toRectWorld(x, y, bx, by, ang); return F(t.x, t.y); };
+        W.poly(layer, [[R.x,R.y],[R.x+R.w,R.y],[R.x+R.w,R.y+R.h],[R.x,R.y+R.h]].map(q=> toCad(q[0], q[1])), true);
+        cadHatch(W, layer, type, R, r, toCad, T.k);
+        const cx = R.x + R.w/2, cy = R.y + R.h/2, dx = bx - cx, dy = by - cy;
+        if(Math.hypot(dx, dy) > 0.01){
+          const tX = dx !== 0 ? (R.w/2)/Math.abs(dx) : Infinity, tY = dy !== 0 ? (R.h/2)/Math.abs(dy) : Infinity;
+          const t = Math.min(tX, tY, 1);
+          if(t < 1) W.poly(layer, [toCad(cx + dx*t, cy + dy*t), F(bx, by)], false);
+        }
+      } else if(type.endStyle !== 'badge'){
+        cadLeader(W, layer, type, leaderGeomFor(d, m, w, h, r).pts, r, T);
+        branchTipsFor(m, bx, by, r).forEach(tp=> cadLeader(W, layer, type, [{ x:bx, y:by }, tp], r, T));
+      }
+      if(!type.noBadge) cadBadge(W, layer, type, bx, by, r, label, m.numRot || 0, T);
+      n++;
+    });
+    return n;
+  }
+  // 자유선은 화면처럼 가운데 점을 잇는 2차 곡선으로 그리므로 그 곡선을 잘게 나눠 옮긴다
+  function cadSmoothPen(pts){
+    const out = [pts[0]];
+    let from = pts[0];
+    for(let i=1; i<pts.length-1; i++){
+      const c = pts[i], to = { x:(pts[i].x+pts[i+1].x)/2, y:(pts[i].y+pts[i+1].y)/2 };
+      for(let j=1; j<=6; j++){ const t = j/6, u = 1-t; out.push({ x: u*u*from.x + 2*u*t*c.x + t*t*to.x, y: u*u*from.y + 2*u*t*c.y + t*t*to.y }); }
+      from = to;
+    }
+    out.push(pts[pts.length-1]);
+    return out;
+  }
+  function cadSketchEntities(W, d, T, pre){
+    const F = (x, y)=> T.fwd(x, y), k = T.k;
+    const list = d.sketch || [];
+    if(!list.length) return 0;
+    const layer = W.layer(pre + '그리기', 7);
+    const textLayer = W.layer(pre + '그리기_글자', 7);
+    list.forEach(s=>{
+      const pts = (s.pts || []).map(p=> ({ x: p.x/100*d.naturalW, y: p.y/100*d.naturalH }));
+      if(!pts.length) return;
+      const aci = Cad.hexToAci(s.color || '#0b0b0b');
+      const lw = sketchWidthNatural(d, s.width);
+      if(s.tool === 'text'){
+        const m = sketchTextMetricsNatural(d, s), a = pts[0], ang = s.angle || 0;
+        const L = (x, y)=>{ const t = rotateAroundPt(a.x + x, a.y + y, a.x, a.y, ang); return F(t.x, t.y); };
+        if(textBorderOn(s)) W.poly(textLayer, [[m.boxX,m.boxY],[m.boxX+m.boxW,m.boxY],[m.boxX+m.boxW,m.boxY+m.boxH],[m.boxX,m.boxY+m.boxH]].map(q=> L(q[0], q[1])), true, Cad.hexToAci(textBorderColor(s)));
+        W.text(textLayer, L(m.boxX + m.boxW/2, m.boxY + m.boxH/2), m.fontPx*CAD_TEXT_H*k, s.text || '', T.angle(ang), aci, 1, 2);
+        return;
+      }
+      if(s.tool === 'rect' && pts.length >= 2){
+        const a = pts[0], b = pts[1], cx = (a.x+b.x)/2, cy = (a.y+b.y)/2;
+        const x0 = Math.min(a.x,b.x), x1 = Math.max(a.x,b.x), y0 = Math.min(a.y,b.y), y1 = Math.max(a.y,b.y);
+        W.poly(layer, [[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(q=>{ const t = rotateAroundPt(q[0], q[1], cx, cy, s.angle || 0); return F(t.x, t.y); }), true, aci);
+        return;
+      }
+      if(s.tool === 'ellipse' && pts.length >= 2){
+        const a = pts[0], b = pts[1], cx = (a.x+b.x)/2, cy = (a.y+b.y)/2, rx = Math.abs(b.x-a.x)/2, ry = Math.abs(b.y-a.y)/2;
+        if(Math.abs(rx - ry) <= 1e-6*Math.max(rx, ry, 1)){ W.circle(layer, F(cx, cy), rx*k, aci); return; }
+        const an = (s.angle || 0)*Math.PI/180, out = [];
+        for(let i=0; i<72; i++){
+          const t = i/72*Math.PI*2, x = Math.cos(t)*rx, y = Math.sin(t)*ry;
+          out.push(F(cx + x*Math.cos(an) - y*Math.sin(an), cy + x*Math.sin(an) + y*Math.cos(an)));
+        }
+        W.poly(layer, out, true, aci);
+        return;
+      }
+      if(pts.length === 1){ W.disk(layer, F(pts[0].x, pts[0].y), lw/2*k, aci); return; }
+      const line = (s.tool === 'pen' && pts.length >= 3) ? cadSmoothPen(pts) : pts;
+      W.poly(layer, line.map(p=> F(p.x, p.y)), false, aci);
+      if(s.tool === 'arrow'){
+        const tip = pts[pts.length-1], prev = pts[pts.length-2];
+        const an = Math.atan2(tip.y-prev.y, tip.x-prev.x), len = Math.max(6, lw*4.2), sp = Math.PI/7;
+        W.solid(layer, [F(tip.x, tip.y), F(tip.x - Math.cos(an-sp)*len, tip.y - Math.sin(an-sp)*len), F(tip.x - Math.cos(an+sp)*len, tip.y - Math.sin(an+sp)*len)], aci);
+      }
+    });
+    return list.length;
+  }
+  // scope : 'current' | 'all'  — 만든 DXF 글자를 돌려준다(검사용). opts.download === false 면 받지 않는다.
+  function exportDxf(scope, opts){
+    if(!cadReady()) return null;
+    let list;
+    if(scope === 'all'){
+      list = drawings.filter(d=> d.cad && d.naturalW > 0);
+      if(!list.length){ showToast('기준점을 맞춘 도면이 없습니다 — 「기준점 맞추기」를 하거나 「DXF로 저장 (현재 도면)」을 쓰세요.'); return null; }
+    } else {
+      const d = getActiveDrawing();
+      if(!d){ showToast('먼저 도면을 추가해주세요.'); return null; }
+      list = [d];
+    }
+    const W = new Cad.DxfWriter();
+    let nm = 0, ns = 0;
+    list.forEach(d=>{
+      renumberDrawingMarkers(d, { silent:true });
+      const T = cadSimFor(d);
+      const pre = scope === 'all' ? Cad.cleanName(d.name) + '_' : '';
+      nm += cadMarkerEntities(W, d, T, pre);
+      ns += cadSketchEntities(W, d, T, pre);
+    });
+    const text = W.toString();
+    if(opts && opts.base64){   // 검사용 : 내려받을 바이트 그대로
+      const b = W.toBytes(); let bin = '';
+      for(let i=0; i<b.length; i+=0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i+0x8000));
+      return btoa(bin);
+    }
+    if(!opts || opts.download !== false){
+      const name = scope === 'all' ? filenameBase() + '_전체.dxf' : filenameBase() + '_' + sanitizeFilename(list[0].name) + '.dxf';
+      deliverFile(new Blob([W.toBytes()], { type:'application/dxf' }), name);   // 한글은 CP949(ANSI_949) — 한국어 캐드가 쓰는 방식
+      const skipped = scope === 'all' ? drawings.length - list.length : 0;
+      let msg = `DXF 로 저장했습니다 — 도면 ${list.length}장, 마킹 ${nm}개, 그린 것 ${ns}개.`;
+      if(scope !== 'all' && !list[0].cad) msg += '\n기준점이 없어 도면 1px = 캐드 1 로 저장했습니다(그림 왼쪽 아래가 원점). 캐드 도면에 맞추려면 「기준점 맞추기」를 먼저 하세요.';
+      if(skipped > 0) msg += `\n기준점이 없는 도면 ${skipped}장은 뺐습니다 — 그 도면은 「현재 도면」으로 따로 저장하세요.`;
+      showToast(msg);
+    }
+    return text;
+  }
+
+  // ---------- 상태 줄 ----------
+  function renderCadStatus(){
+    const el = document.getElementById('cadStatusLine'); if(!el) return;
+    const d = getActiveDrawing();
+    if(!d || !window.Cad){ el.textContent = ''; return; }
+    const n = drawings.filter(x=> x.cad).length;
+    const tail = drawings.length > 1 ? ` · 기준점 맞춘 도면 ${n}/${drawings.length}장` : '';
+    if(d.cad){
+      const T = cadSimFor(d);
+      el.innerHTML = `「${escapeHTML(d.name)}」 기준점 <b>맞춤</b>${d.cad.src === 'dxf' ? '(DXF 에서 자동)' : ''} — 도면 1px = 캐드 ${cadFmt(T.k)}${tail}`;
+    } else {
+      el.innerHTML = `「${escapeHTML(d.name)}」 기준점 <b>없음</b> — 저장은 되지만 원래 캐드 도면과 크기·자리가 맞지 않습니다${tail}`;
+    }
+  }
+
+  // ---------- 기준점 찍기 ----------
+  var cadPick = null;   // { drawingId, pts:[{x,y}%] } — 도면 위에서 기준점 둘을 누르는 중
+  function startCadPick(){
+    const d = getActiveDrawing();
+    if(!d){ showToast('먼저 도면을 추가해주세요.'); return; }
+    if(!cadReady()) return;
+    closeExportModal(); closeCadRefModal();
+    if(pastePlace) cancelPastePlace();
+    if(cropMode) exitCropMode();
+    cadPick = { drawingId: d.id, pts: [] };
+    document.getElementById('cadPickBar').style.display = 'flex';
+    updateCadPickBar();
+    renderMarkerLayer();
+  }
+  function updateCadPickBar(){
+    const n = cadPick ? cadPick.pts.length : 0;
+    document.getElementById('cadPickText').innerHTML = n === 0
+      ? '<b>기준점 ①</b>을 누르세요 — 크게 확대해서, 캐드에서도 찾기 쉬운 점(축선 교차점·기둥 모서리)'
+      : '<b>기준점 ②</b>를 누르세요 — ①과 멀리 떨어진 점일수록 정확합니다';
+    document.getElementById('btnCadPickUndo').style.display = n ? '' : 'none';
+  }
+  function cancelCadPick(){
+    cadPick = null;
+    const b = document.getElementById('cadPickBar'); if(b) b.style.display = 'none';
+    renderMarkerLayer();
+  }
+  // 그린 선의 끝점·꼭짓점 가까이 누르면 거기에 붙인다 — 캐드에서 가져온 선이면 정확한 점이 된다
+  function cadSnapPct(d, pct, tolPx, cw, ch){
+    let best = null, bd = tolPx;
+    (d.sketch || []).forEach(s=>{
+      if(s.tool === 'text' || s.tool === 'ellipse') return;
+      let cand = s.pts || [];
+      if(s.tool === 'rect'){
+        if(s.angle || cand.length < 2) return;
+        const a = cand[0], b = cand[1];
+        cand = [a, b, { x:a.x, y:b.y }, { x:b.x, y:a.y }];
+      } else if(s.tool === 'pen' && cand.length > 2) cand = [cand[0], cand[cand.length-1]];
+      cand.forEach(q=>{
+        const dd = Math.hypot((q.x-pct.x)/100*cw, (q.y-pct.y)/100*ch);
+        if(dd < bd){ bd = dd; best = q; }
+      });
+    });
+    return best ? { x: best.x, y: best.y, snapped: true } : pct;
+  }
+  // onPointerDown 에서 부른다 — 처리했으면 true
+  function cadPickPointerDown(d, p, e){
+    if(!cadPick) return false;
+    if(cadPick.drawingId !== d.id){ cancelCadPick(); return false; }
+    if(e.preventDefault) e.preventDefault();
+    const cv = document.getElementById('mainCanvas');
+    const rect = cv.getBoundingClientRect();
+    const dpr = rect.width > 0 ? cv.width / rect.width : 1;
+    const pct = cadSnapPct(d, canvasPtToPct(p), (isTouchEvent(e) ? 22 : 12) * dpr, cv.width, cv.height);
+    cadPick.pts.push({ x: pct.x, y: pct.y });
+    if(cadPick.pts.length >= 2){
+      const pts = cadPick.pts;
+      if(Math.hypot((pts[0].x-pts[1].x)/100*d.naturalW, (pts[0].y-pts[1].y)/100*d.naturalH) < Math.min(d.naturalW, d.naturalH)*0.02){
+        cadPick.pts.pop();
+        showToast('두 점이 너무 가깝습니다 — ②는 ①에서 멀리 떨어진 점을 누르세요.');
+        renderMarkerLayer();
+        return true;
+      }
+      cancelCadPick();
+      openCadRefModal(d, pts);
+      return true;
+    }
+    updateCadPickBar();
+    renderMarkerLayer();
+    return true;
+  }
+  function drawCadPickOverlay(ctx, w, h){
+    const d = getActiveDrawing();
+    if(!d || !cadPick || cadPick.drawingId !== d.id) return;
+    const cv = document.getElementById('mainCanvas');
+    const rect = cv.getBoundingClientRect();
+    const u = rect.width > 0 ? cv.width / rect.width : 1;
+    const mark = (q, label, faded)=>{
+      const x = q.x/100*w, y = q.y/100*h;
+      ctx.save();
+      ctx.globalAlpha = faded ? 0.45 : 1;
+      ctx.strokeStyle = '#d81b60'; ctx.lineWidth = 2*u;
+      ctx.beginPath();
+      ctx.moveTo(x-16*u, y); ctx.lineTo(x+16*u, y); ctx.moveTo(x, y-16*u); ctx.lineTo(x, y+16*u);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(x, y, 7*u, 0, Math.PI*2); ctx.stroke();
+      ctx.font = `700 ${16*u}px system-ui, sans-serif`;
+      ctx.lineWidth = 4*u; ctx.strokeStyle = '#ffffff'; ctx.strokeText(label, x+10*u, y-10*u);
+      ctx.fillStyle = '#d81b60'; ctx.fillText(label, x+10*u, y-10*u);
+      ctx.restore();
+    };
+    if(d.cad && cadPick.pts.length === 0){ mark(d.cad.p[0], '①', true); mark(d.cad.p[1], '②', true); }
+    cadPick.pts.forEach((q, i)=> mark(q, i ? '②' : '①', false));
+  }
+
+  // ---------- 기준점 좌표 창 ----------
+  var cadRefEdit = null;   // { drawingId, pts }
+  function isCadRefOpen(){ const b = document.getElementById('cadRefBackdrop'); return !!b && b.style.display !== 'none'; }
+  function openCadRefModal(d, pts){
+    cadRefEdit = { drawingId: d.id, pts: pts.map(q=> ({ x:q.x, y:q.y })) };
+    const set = (id, v)=>{ document.getElementById(id).value = (v === undefined || v === null) ? '' : String(v); };
+    const c = d.cad && d.cad.src === 'manual' ? d.cad.c : null;
+    set('cadRefX1', c ? c[0].X : ''); set('cadRefY1', c ? c[0].Y : '');
+    set('cadRefX2', c ? c[1].X : ''); set('cadRefY2', c ? c[1].Y : '');
+    set('cadRefDistVal', '');
+    document.querySelector('input[name="cadRefMode"][value="xy"]').checked = true;
+    syncCadRefMode();
+    document.getElementById('btnCadRefClear').style.display = d.cad ? '' : 'none';
+    document.getElementById('cadRefBackdrop').style.display = 'flex';
+    updateCadRefResult();
+    setTimeout(()=>{ const el = document.getElementById('cadRefX1'); if(el && !isMobileDevice()) el.focus(); }, 30);
+  }
+  function closeCadRefModal(){ const b = document.getElementById('cadRefBackdrop'); if(b) b.style.display = 'none'; }
+  function syncCadRefMode(){
+    const dist = document.querySelector('input[name="cadRefMode"]:checked').value === 'dist';
+    document.getElementById('cadRefXY').style.display = dist ? 'none' : '';
+    document.getElementById('cadRefDist').style.display = dist ? '' : 'none';
+  }
+  function cadNum(id){
+    const raw = String(document.getElementById(id).value || '').trim().replace(/,/g, '');
+    if(raw === '') return NaN;
+    return Number(raw);
+  }
+  // 지금 입력으로 만든 후보 : { sim, C } 또는 { err }
+  function cadRefCandidate(){
+    const d = cadRefEdit && drawings.find(x=> x.id === cadRefEdit.drawingId);
+    if(!d) return { err:'도면이 없습니다.' };
+    const P = cadRefEdit.pts.map(q=> [q.x/100*d.naturalW, q.y/100*d.naturalH]);
+    let C;
+    if(document.querySelector('input[name="cadRefMode"]:checked').value === 'dist'){
+      const dist = cadNum('cadRefDistVal');
+      if(!(dist > 0)) return { err:'두 점 사이 거리를 적어 주세요(캐드 단위 그대로, 예 : 7200).' };
+      const vx = P[1][0]-P[0][0], vy = -(P[1][1]-P[0][1]), L = Math.hypot(vx, vy) || 1;
+      C = [[0, 0], [vx/L*dist, vy/L*dist]];
+    } else {
+      const v = ['cadRefX1','cadRefY1','cadRefX2','cadRefY2'].map(cadNum);
+      if(!v.every(Number.isFinite)) return { err:'① ② 의 X, Y 를 모두 적어 주세요.' };
+      C = [[v[0], v[1]], [v[2], v[3]]];
+      if(Math.hypot(C[0][0]-C[1][0], C[0][1]-C[1][1]) < 1e-9) return { err:'① 과 ② 의 캐드 좌표가 같습니다.' };
+    }
+    const sim = Cad.makeSim(P[0], P[1], C[0], C[1]);
+    if(!sim) return { err:'두 점으로 맞출 수 없습니다 — 다시 찍어 주세요.' };
+    return { sim, C, d };
+  }
+  function updateCadRefResult(){
+    const el = document.getElementById('cadRefResult');
+    const dist = document.querySelector('input[name="cadRefMode"]:checked').value === 'dist';
+    const ids = dist ? ['cadRefDistVal'] : ['cadRefX1','cadRefY1','cadRefX2','cadRefY2'];
+    if(ids.every(id=> !String(document.getElementById(id).value || '').trim())){
+      el.classList.remove('bad');
+      el.textContent = dist ? '두 점 사이의 실제 거리를 캐드 단위 그대로 적으세요(예 : 축 간격 7200).' : '캐드에서 ID 명령으로 같은 두 점을 눌러 나온 X, Y 를 적으세요.';
+      return;
+    }
+    const r = cadRefCandidate();
+    el.classList.toggle('bad', !!r.err);
+    if(r.err){ el.textContent = r.err; return; }
+    const rot = ((r.sim.rotDeg % 360) + 360) % 360;
+    const tilt = Math.min(rot, 360 - rot);
+    let html = `도면 1px = 캐드 <b>${cadFmt(r.sim.k)}</b> · 도면 전체 = ${cadFmt(r.d.naturalW*r.sim.k)} × ${cadFmt(r.d.naturalH*r.sim.k)}`;
+    // 그림과 캐드가 돌아가 있는 경우는 드물다 — 대개 ①② 를 바꿔 적었거나 숫자를 잘못 적은 것
+    if(tilt > 0.5) html += `<br>도면이 캐드 축과 <b>${cadFmt(rot)}°</b> 어긋납니다 — 일부러 돌린 도면이 아니면 ①②를 바꿔 적지 않았는지 확인하세요.`;
+    el.innerHTML = html;
+  }
+  function saveCadRef(){
+    const r = cadRefCandidate();
+    if(r.err){ showToast(r.err); updateCadRefResult(); return; }
+    r.d.cad = sanitizeCadRef({ p: cadRefEdit.pts, c: r.C.map(q=> ({ X:q[0], Y:q[1] })), src:'manual' });
+    markDirty();
+    closeCadRefModal();
+    cadRefEdit = null;
+    renderCadStatus();
+    showToast(`「${r.d.name}」 캐드 기준점을 맞췄습니다 — 도면 1px = 캐드 ${cadFmt(r.sim.k)}. 내보내기 › DXF로 저장 하면 캐드 도면 제자리에 놓입니다.`);
+  }
+  function clearCadRef(){
+    const d = cadRefEdit && drawings.find(x=> x.id === cadRefEdit.drawingId);
+    if(d){ d.cad = null; markDirty(); showToast(`「${d.name}」 캐드 기준점을 지웠습니다.`); }
+    closeCadRefModal(); cadRefEdit = null; renderCadStatus();
+  }
+
+  // ---------- 가져오기 (DXF → 새 도면 / 지금 도면 위 선) ----------
+  var cadImport = null;   // { file, name, parsed, layersOn:Set, region, mode, bb, view }
+  function isDxfFile(f){ return !!f && /\.dxf$/i.test(f.name || ''); }
+  function isCadImportOpen(){ const b = document.getElementById('cadImportBackdrop'); return !!b && b.style.display !== 'none'; }
+  async function openCadImport(file, mode){
+    if(!cadReady()) return;
+    setImportProgressText(`DXF 읽는 중... ${file.name || ''}`);
+    await new Promise(r=> setTimeout(r, 40));
+    let parsed;
+    try{ parsed = Cad.parseDxf(await file.arrayBuffer()); }
+    catch(err){ hideDrawingImportProgress(); showToast('DXF 를 읽지 못했습니다 — ' + ((err && err.message) || err)); return; }
+    hideDrawingImportProgress();
+    if(!parsed.prims.length){ showToast('DXF 안에 그림이 없습니다(모형 공간이 비어 있음).'); return; }
+    const L = Object.values(parsed.layers).filter(x=> x.count > 0);
+    const layersOn = new Set(L.filter(x=> !x.frozen && !x.off).map(x=> x.name));
+    if(!layersOn.size) L.forEach(x=> layersOn.add(x.name));
+    const d = getActiveDrawing();
+    cadImport = { file, name: (file.name || 'DXF').replace(/\.dxf$/i, ''), parsed, layersOn, region: null,
+      mode: (mode === 'overlay' && d && d.cad) ? 'overlay' : 'new' };
+    if(mode === 'overlay' && !(d && d.cad)) showToast('지금 도면에 기준점이 없어 「새 도면으로」 가져옵니다.');
+    document.getElementById('cadImportTitle').textContent = `캐드 도면(DXF) 가져오기 — ${file.name || ''}`;
+    const sk = Object.entries(parsed.skipped).map(([k, v])=> `${k} ${v}`).join(', ');
+    document.getElementById('cadImportSub').textContent = `${parsed.version || 'DXF'} · 글자 ${parsed.encoding} · 도형 ${parsed.prims.length.toLocaleString()}개` + (sk ? ` · 그리지 않는 것 : ${sk}` : '');
+    document.querySelector(`input[name="cadImportMode"][value="${cadImport.mode}"]`).checked = true;
+    const ovRow = document.getElementById('cadImportOverlayRow');
+    ovRow.classList.toggle('disabled', !(d && d.cad));
+    ovRow.title = (d && d.cad) ? '' : '지금 도면에 캐드 기준점이 있어야 합니다(기준점 맞추기 또는 DXF 로 만든 도면)';
+    renderCadLayerList();
+    document.getElementById('cadImportBackdrop').style.display = 'flex';
+    requestAnimationFrame(drawCadPreview);
+  }
+  function closeCadImport(){ const b = document.getElementById('cadImportBackdrop'); if(b) b.style.display = 'none'; cadImport = null; }
+  function renderCadLayerList(){
+    const ci = cadImport; if(!ci) return;
+    const L = Object.values(ci.parsed.layers).filter(x=> x.count > 0).sort((a, b)=> a.name.localeCompare(b.name, 'ko'));
+    document.getElementById('cadLayerList').innerHTML = L.map(x=>
+      `<label title="${escapeAttr(x.name)}"><input type="checkbox" data-layer="${escapeAttr(x.name)}" ${ci.layersOn.has(x.name) ? 'checked' : ''} />` +
+      `<span class="sw" style="background:${x.color}"></span><span class="nm">${escapeHTML(x.name)}</span>` +
+      `${x.frozen ? '<span class="fz">얼림</span>' : x.off ? '<span class="fz">끔</span>' : ''}<span class="ct">${x.count.toLocaleString()}</span></label>`).join('');
+  }
+  function cadImportOnPrims(){
+    const ci = cadImport; const on = ci.layersOn;
+    return ci.parsed.prims.filter(p=> on.has(p.layer));
+  }
+  // 지금 도면이 덮는 캐드 범위(네 꼭짓점)
+  function cadDrawingOutline(d){
+    const T = cadSimFor(d);
+    return [[0,0],[d.naturalW,0],[d.naturalW,d.naturalH],[0,d.naturalH]].map(q=> T.fwd(q[0], q[1]));
+  }
+  function drawCadPreview(){
+    const ci = cadImport; if(!ci) return;
+    const cv = document.getElementById('cadImportPreview');
+    const wrap = cv.parentElement;
+    const cssW = Math.max(240, wrap.clientWidth || 600);
+    const on = ci.layersOn;
+    const bb = Cad.primsBBox(ci.parsed.prims, p=> on.has(p.layer));
+    ci.bb = bb;
+    const d = getActiveDrawing();
+    let ext = bb ? Object.assign({}, bb.trimmed) : null;
+    if(ci.mode === 'overlay' && d && d.cad){
+      // 도면 범위까지 보이게 넓힌다
+      const o = cadDrawingOutline(d);
+      ext = ext || { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+      o.forEach(q=>{ ext.x0 = Math.min(ext.x0, q[0]); ext.y0 = Math.min(ext.y0, q[1]); ext.x1 = Math.max(ext.x1, q[0]); ext.y1 = Math.max(ext.y1, q[1]); });
+    }
+    const dpr = window.devicePixelRatio || 1;
+    const ctx = cv.getContext('2d');
+    if(!ext){
+      cv.width = Math.round(cssW*dpr); cv.height = Math.round(160*dpr); cv.style.height = '160px';
+      ctx.setTransform(dpr,0,0,dpr,0,0); ctx.fillStyle = '#fff'; ctx.fillRect(0,0,cssW,160);
+      ctx.fillStyle = '#888'; ctx.font = '13px system-ui, sans-serif'; ctx.fillText('고른 층에 그림이 없습니다', 14, 30);
+      ci.view = null; updateCadImportCount(); return;
+    }
+    const ew = Math.max(ext.x1 - ext.x0, 1e-9), eh = Math.max(ext.y1 - ext.y0, 1e-9);
+    const pad = 10, maxH = Math.max(220, Math.min(480, window.innerHeight*0.5));
+    let s = (cssW - 2*pad) / ew;
+    if(eh*s + 2*pad > maxH) s = (maxH - 2*pad) / eh;
+    const cssH = Math.round(eh*s + 2*pad);
+    cv.width = Math.round(cssW*dpr); cv.height = Math.round(cssH*dpr); cv.style.height = cssH + 'px';
+    const view = { x0: ext.x0 - (cssW - ew*s)/(2*s), y1: ext.y1 + pad/s, s, ox: 0, oy: 0 };
+    ci.view = view;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cssW, cssH);
+    Cad.renderPrims(ctx, ci.parsed.prims, view, { mono: document.getElementById('cadImportColor').value !== 'color', visible: on, lineWidth: 0.7 });
+    const X = x=> (x - view.x0)*view.s, Y = y=> (view.y1 - y)*view.s;
+    if(ci.mode === 'overlay' && d && d.cad){
+      const o = cadDrawingOutline(d);
+      ctx.save(); ctx.strokeStyle = '#1e66d0'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
+      ctx.beginPath(); o.forEach((q, i)=> i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1]))); ctx.closePath(); ctx.stroke(); ctx.restore();
+    } else if(ci.region){
+      const r = ci.region, x0 = X(r.x0), x1 = X(r.x1), y0 = Y(r.y1), y1 = Y(r.y0);
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.28)';
+      ctx.fillRect(0, 0, cssW, y0); ctx.fillRect(0, y1, cssW, cssH - y1);
+      ctx.fillRect(0, y0, x0, y1 - y0); ctx.fillRect(x1, y0, cssW - x1, y1 - y0);
+      ctx.strokeStyle = '#1e66d0'; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+      ctx.restore();
+    }
+    updateCadImportCount();
+  }
+  function updateCadImportCount(){
+    const ci = cadImport; if(!ci) return;
+    const total = Object.values(ci.parsed.layers).filter(x=> x.count > 0).length;
+    const n = cadImportOnPrims().length;
+    document.getElementById('cadImportCount').textContent = `층 ${ci.layersOn.size}/${total} · 도형 ${n.toLocaleString()}개`;
+    const hint = document.getElementById('cadImportHint');
+    const d = getActiveDrawing();
+    if(ci.mode === 'overlay'){
+      hint.innerHTML = '파란 점선 = 지금 도면이 덮는 캐드 범위. 이 안의 선·글자만 「그리기」로 가져옵니다(선 지우개·선택으로 고칠 수 있음).' +
+        (d && d.cad && d.cad.src === 'manual' ? ' 점선이 그림과 어긋나면 기준점을 다시 맞추세요.' : '');
+    } else {
+      const out = ci.bb && ci.bb.outliers ? ` 멀리 떨어진 객체 ${ci.bb.outliers}개는 범위에서 뺐습니다(영역을 직접 잡으면 들어갑니다).` : '';
+      hint.innerHTML = '미리보기를 <b>끌어서 가져올 영역</b>을 잡을 수 있습니다(안 잡으면 전체). 한 파일에 평면이 여럿이면 영역을 잡아 한 장씩 추가하세요.' + out;
+    }
+    const rb = document.getElementById('btnCadRegionReset');
+    rb.style.display = (ci.mode === 'new' && ci.region) ? '' : 'none';
+    document.getElementById('cadImportResRow').style.display = ci.mode === 'new' ? '' : 'none';
+    document.getElementById('btnCadImportRun').textContent = ci.mode === 'overlay' ? '선으로 가져오기' : (ci.region ? '이 영역을 도면으로' : '도면으로 추가');
+  }
+  // 미리보기에서 끌어 영역 잡기
+  (function(){
+    const cv = document.getElementById('cadImportPreview');
+    let drag = null;
+    const toCad = e=>{
+      const ci = cadImport; if(!ci || !ci.view) return null;
+      const r = cv.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      return [ci.view.x0 + x/ci.view.s, ci.view.y1 - y/ci.view.s, x, y];
+    };
+    cv.addEventListener('pointerdown', e=>{
+      const ci = cadImport; if(!ci || ci.mode !== 'new') return;
+      const q = toCad(e); if(!q) return;
+      e.preventDefault();
+      try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+      drag = { a: q, prev: ci.region };
+    });
+    cv.addEventListener('pointermove', e=>{
+      const ci = cadImport; if(!drag || !ci) return;
+      const q = toCad(e); if(!q) return;
+      if(Math.hypot(q[2]-drag.a[2], q[3]-drag.a[3]) < 6) return;
+      ci.region = { x0: Math.min(drag.a[0], q[0]), y0: Math.min(drag.a[1], q[1]), x1: Math.max(drag.a[0], q[0]), y1: Math.max(drag.a[1], q[1]) };
+      drawCadPreview();
+    });
+    const end = e=>{
+      const ci = cadImport; if(!drag || !ci) { drag = null; return; }
+      const q = toCad(e);
+      if(q && Math.hypot(q[2]-drag.a[2], q[3]-drag.a[3]) < 6) ci.region = null;   // 그냥 누르면 영역 풀기
+      drag = null;
+      drawCadPreview();
+    };
+    cv.addEventListener('pointerup', end);
+    cv.addEventListener('pointercancel', ()=>{ drag = null; });
+  })();
+  async function runCadImport(){
+    const ci = cadImport; if(!ci) return;
+    if(!ci.layersOn.size){ showToast('가져올 층(레이어)을 하나 이상 고르세요.'); return; }
+    if(ci.mode === 'overlay'){ runCadOverlay(); return; }
+    const ext0 = ci.region || (ci.bb && ci.bb.trimmed);
+    if(!ext0){ showToast('고른 층에 그림이 없습니다.'); return; }
+    const m = Math.max(ext0.x1 - ext0.x0, ext0.y1 - ext0.y0) * 0.02;
+    const ext = { x0: ext0.x0 - m, y0: ext0.y0 - m, x1: ext0.x1 + m, y1: ext0.y1 + m };
+    const long = Number(document.getElementById('cadImportRes').value) || 3200;
+    let s = long / Math.max(ext.x1 - ext.x0, ext.y1 - ext.y0);
+    let Wp = Math.max(1, Math.round((ext.x1 - ext.x0)*s)), Hp = Math.max(1, Math.round((ext.y1 - ext.y0)*s));
+    const cap = Math.min(EXPORT_MAX_PIXELS, 24e6);
+    if(Wp*Hp > cap){ const g = Math.sqrt(cap / (Wp*Hp)); s *= g; Wp = Math.max(1, Math.round(Wp*g)); Hp = Math.max(1, Math.round(Hp*g)); }
+    setImportProgressText('DXF 를 도면 그림으로 그리는 중...');
+    await new Promise(r=> setTimeout(r, 40));
+    try{
+      const off = document.createElement('canvas');
+      off.width = Wp; off.height = Hp;
+      const ctx = off.getContext('2d');
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, Wp, Hp);
+      Cad.renderPrims(ctx, ci.parsed.prims, { x0: ext.x0, y1: ext.y1, s, ox: 0, oy: 0 },
+        { mono: document.getElementById('cadImportColor').value !== 'color', visible: ci.layersOn, lineWidth: Math.max(1, Math.max(Wp, Hp)/2400) });
+      const url = off.toDataURL('image/png');
+      off.width = 1; off.height = 1;
+      const img = await loadImageFromURL(url);
+      const regionNo = ci.region ? (ci.regionCount = (ci.regionCount || 0) + 1) : 0;
+      const nd = buildDrawingFromImage(img, url, ci.name + (regionNo ? ` (영역 ${regionNo})` : ''));
+      // 그림 왼쪽 위 = (x0, y1), 오른쪽 아래 = (x0 + W/s, y1 − H/s)
+      nd.cad = sanitizeCadRef({ p: [{ x:0, y:0 }, { x:100, y:100 }],
+        c: [{ X: ext.x0, Y: ext.y1 }, { X: ext.x0 + Wp/s, Y: ext.y1 - Hp/s }], src:'dxf', file: ci.file.name || '' });
+      const f = floorFromDrawingName(nd.name); if(f) nd.floor = f;
+      drawings.push(nd);
+      markImagesDirty(); markDirty();
+      renderDrawingTabs();
+      setActiveDrawing(nd.id);
+      hideDrawingImportProgress();
+      if(ci.region){
+        ci.region = null;
+        drawCadPreview();
+        showToast(`「${nd.name}」 도면을 추가했습니다(${Wp}×${Hp}px, 캐드 좌표 자동) — 다른 영역을 더 잡아 추가하거나 닫으세요.`);
+      } else {
+        closeCadImport();
+        showToast(`DXF 에서 도면 「${nd.name}」을 추가했습니다(${Wp}×${Hp}px) — 캐드 기준점이 자동으로 맞춰져, 마킹을 DXF 로 저장하면 원래 도면 제자리에 놓입니다.`);
+      }
+    }catch(err){
+      hideDrawingImportProgress();
+      showToast('도면 그림을 만들지 못했습니다 — 「그림 크기」를 줄이거나 영역을 잡아 나눠 가져오세요.');
+    }
+  }
+  // CAD 글자 → 앱 글자(왼쪽 가운데 기준점 · 짧은 변 대비 % 크기 · 화면 각도)
+  function cadTextToSketch(d, T, p, color, out){
+    const minSide = Math.min(d.naturalW, d.naturalH);
+    const em = p.h * Cad.TEXT_EM_PER_H / T.k;           // 그림 px
+    const fontSize = em / minSide * 100;
+    if(!(fontSize > 0.05)) return;
+    const lines = (p.lines || [p.text]).map(x=> String(x || ''));
+    const lh = p.h * 5/3, n = lines.length, rad = (p.rot || 0)*Math.PI/180;
+    lines.forEach((ln, i)=>{
+      const t = ln.trim(); if(!t) return;
+      const wCad = sketchTextWidth100(t) * em / 100 * T.k;
+      let dx = p.ha === 'center' ? -wCad/2 : p.ha === 'right' ? -wCad : 0;
+      let dy;
+      if(p.mtext){
+        if(p.va === 'top') dy = -p.h/2 - i*lh;
+        else if(p.va === 'middle') dy = (n-1)*lh/2 - i*lh;
+        else dy = p.h/2 + (n-1-i)*lh;
+      } else {
+        dy = p.va === 'middle' ? 0 : p.va === 'top' ? -p.h/2 : p.h/2;
+      }
+      const X = p.p[0] + dx*Math.cos(rad) - dy*Math.sin(rad), Y = p.p[1] + dx*Math.sin(rad) + dy*Math.cos(rad);
+      const q = T.inv(X, Y);
+      out.push({ tool:'text', color, width:1, text: t, fontSize: Math.max(0.4, fontSize), angle: (((T.rotDeg - (p.rot || 0)) % 360) + 360) % 360,
+        boxBorder: false, pts: [{ x: q[0]/d.naturalW*100, y: q[1]/d.naturalH*100 }] });
+    });
+  }
+  function runCadOverlay(){
+    const ci = cadImport; const d = getActiveDrawing();
+    if(!ci || !d || !d.cad){ showToast('지금 도면에 캐드 기준점이 없습니다.'); return; }
+    const T = cadSimFor(d);
+    const W = d.naturalW, H = d.naturalH;
+    const toPct = (X, Y)=>{ const q = T.inv(X, Y); return { x: q[0]/W*100, y: q[1]/H*100 }; };
+    const inside = pts=> pts.some(q=> q.x >= -1 && q.x <= 101 && q.y >= -1 && q.y <= 101);
+    const mono = document.getElementById('cadImportColor').value !== 'color';
+    const colorOf = p=> mono ? '#0b0b0b' : Cad.readableOnWhite(p.color || '#000000');
+    const out = [];
+    let texts = 0;
+    cadImportOnPrims().forEach(p=>{
+      const color = colorOf(p);
+      if(p.k === 'poly'){
+        const pts = p.pts.map(q=> toPct(q[0], q[1]));
+        if(p.closed) pts.push(pts[0]);
+        if(!inside(pts)) return;
+        out.push({ tool: p.curve ? 'pen' : 'line', color, width: 1, pts });
+      } else if(p.k === 'circle'){
+        const c = toPct(p.c[0], p.c[1]), rpx = p.r / T.k;
+        const a = { x: c.x - rpx/W*100, y: c.y - rpx/H*100 }, b = { x: c.x + rpx/W*100, y: c.y + rpx/H*100 };
+        if(!inside([a, b, c])) return;
+        out.push({ tool:'ellipse', color, width: 1, angle: 0, pts: [a, b] });
+      } else if(p.k === 'fill'){
+        if(!p.solid) return;   // 무늬 채우기는 테두리가 이미 선으로 있는 경우가 대부분
+        p.rings.forEach(rg=>{
+          const pts = rg.map(q=> toPct(q[0], q[1])); pts.push(pts[0]);
+          if(inside(pts)) out.push({ tool:'line', color, width: 1, pts });
+        });
+      } else if(p.k === 'text'){
+        const before = out.length;
+        cadTextToSketch(d, T, p, color, out);
+        const added = out.splice(before);
+        added.forEach(s=>{ if(inside(s.pts)){ out.push(s); texts++; } });
+      }
+    });
+    if(!out.length){ showToast('지금 도면 범위 안에 가져올 선·글자가 없습니다 — 기준점이 맞는지, 고른 층이 맞는지 확인하세요.'); return; }
+    if(out.length > 6000 && !confirm(`선·글자 ${out.length.toLocaleString()}개를 가져옵니다. 많으면 그리기·저장이 느려질 수 있습니다 — 층을 줄이려면 「취소」. 계속할까요?`)) return;
+    pushUndo(d);
+    const clean = sanitizeSketch(out);
+    d.sketch = (d.sketch || []).concat(clean);
+    closeCadImport();
+    renderCanvas();
+    showToast(`DXF 에서 선 ${clean.length - texts}개 · 글자 ${texts}개를 「그리기」로 가져왔습니다 — 실행취소로 되돌릴 수 있습니다.`);
+  }
+
+  // ---------- 단추 ----------
+  document.getElementById('btnCadRefPick').addEventListener('click', startCadPick);
+  document.getElementById('btnCadRefMenu').addEventListener('click', startCadPick);
+  document.getElementById('btnCadPickCancel').addEventListener('click', cancelCadPick);
+  document.getElementById('btnCadPickUndo').addEventListener('click', ()=>{ if(cadPick){ cadPick.pts.pop(); updateCadPickBar(); renderMarkerLayer(); } });
+  document.getElementById('btnCadExportCur').addEventListener('click', ()=> exportDxf('current'));
+  document.getElementById('btnCadExportAll').addEventListener('click', ()=> exportDxf('all'));
+  document.getElementById('btnCadImportOverlay').addEventListener('click', ()=>{
+    const d = getActiveDrawing();
+    if(!d){ showToast('먼저 도면을 추가해주세요.'); return; }
+    if(!d.cad){ showToast('먼저 이 도면의 캐드 기준점을 맞추세요(「기준점 맞추기」) — DXF 로 만든 도면은 자동으로 맞춰져 있습니다.'); return; }
+    document.getElementById('cadOverlayInput').click();
+  });
+  document.getElementById('cadOverlayInput').addEventListener('change', e=>{
+    const f = e.target.files && e.target.files[0]; e.target.value = '';
+    if(!f) return;
+    if(!isDxfFile(f)){ showToast('DXF 파일(.dxf)만 가져올 수 있습니다 — DWG 는 캐드에서 DXF 로 저장해 주세요.'); return; }
+    closeExportModal();
+    openCadImport(f, 'overlay');
+  });
+  document.getElementById('btnCadRefClose').addEventListener('click', ()=>{ closeCadRefModal(); cadRefEdit = null; });
+  document.getElementById('btnCadRefSave').addEventListener('click', saveCadRef);
+  document.getElementById('btnCadRefClear').addEventListener('click', clearCadRef);
+  document.getElementById('btnCadRefRepick').addEventListener('click', ()=>{ closeCadRefModal(); cadRefEdit = null; startCadPick(); });
+  document.querySelectorAll('input[name="cadRefMode"]').forEach(r=> r.addEventListener('change', ()=>{ syncCadRefMode(); updateCadRefResult(); }));
+  ['cadRefX1','cadRefY1','cadRefX2','cadRefY2','cadRefDistVal'].forEach(id=>{
+    const el = document.getElementById(id);
+    el.addEventListener('input', updateCadRefResult);
+    el.addEventListener('keydown', e=>{ if(e.key === 'Enter'){ e.preventDefault(); saveCadRef(); } });
+  });
+  document.getElementById('btnCadImportClose').addEventListener('click', closeCadImport);
+  document.getElementById('btnCadImportCancel').addEventListener('click', closeCadImport);
+  document.getElementById('btnCadImportRun').addEventListener('click', runCadImport);
+  document.getElementById('btnCadRegionReset').addEventListener('click', ()=>{ if(cadImport){ cadImport.region = null; drawCadPreview(); } });
+  document.getElementById('cadImportColor').addEventListener('change', drawCadPreview);
+  document.querySelectorAll('input[name="cadImportMode"]').forEach(r=> r.addEventListener('change', ()=>{
+    if(!cadImport) return;
+    cadImport.mode = document.querySelector('input[name="cadImportMode"]:checked').value;
+    drawCadPreview();
+  }));
+  document.getElementById('cadLayerList').addEventListener('change', e=>{
+    const cb = e.target.closest('input[data-layer]'); if(!cb || !cadImport) return;
+    if(cb.checked) cadImport.layersOn.add(cb.dataset.layer); else cadImport.layersOn.delete(cb.dataset.layer);
+    drawCadPreview();
+  });
+  document.getElementById('btnCadLayersAll').addEventListener('click', ()=>{
+    if(!cadImport) return;
+    Object.values(cadImport.parsed.layers).forEach(x=>{ if(x.count > 0) cadImport.layersOn.add(x.name); });
+    renderCadLayerList(); drawCadPreview();
+  });
+  document.getElementById('btnCadLayersNone').addEventListener('click', ()=>{
+    if(!cadImport) return;
+    cadImport.layersOn.clear(); renderCadLayerList(); drawCadPreview();
+  });
+  window.addEventListener('resize', ()=>{ if(isCadImportOpen()) drawCadPreview(); });
+
   renderTypeGrid();
   renderSeriesPresetSelect();
   renderDrawingTabs();
@@ -19353,6 +20295,11 @@
   // 검사(tests/*.mjs)가 도곽 치수와 저장 결과를 직접 확인할 수 있도록 필요한 것만 내어 둔다.
   // 다른 현장조사 앱의 __exDbg·__tiltDbg 와 같은 구실을 한다.
   window.__markerDbg = {
+    // 2026-12-03 캐드(DXF) 주고받기 (tests/test-1203.mjs)
+    t1203: { exportDxf, cadSimFor, sanitizeCadRef, startCadPick, cancelCadPick, cadPickPointerDown, openCadRefModal, saveCadRef, clearCadRef,
+      updateCadRefResult, openCadImport, closeCadImport, runCadImport, drawCadPreview, renderCadStatus, rotateDrawing, performCropApply, undo, redo,
+      copyActiveDrawing, pasteDrawingAs, composeDrawingImage, snapshotDrawing, addDrawingFiles, markerRadiusNatural, leaderGeomFor, cropDrawingTo, pushImageUndo, isCadImportOpen, isCadRefOpen,
+      get cadPick(){ return cadPick; }, get cadImport(){ return cadImport; }, get cadRefEdit(){ return cadRefEdit; } },
     // 2026-12-01 2차 현장 작업성 (tests/test-1201b.mjs)
     t1201b: { QUICK_NUM_CHIPS, numChipValues, pickQuickNum, nextShotTarget, applySunMode, isSunModeOn, stepQuickInputMarker, openQuickInputSheetFor, openStampCamFor },
     // 2026-12-01 자동저장 조각 저장·저장공간 초과 알림 (tests/test-1201.mjs)

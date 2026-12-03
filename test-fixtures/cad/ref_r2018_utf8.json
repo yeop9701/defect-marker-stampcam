@@ -1,0 +1,34 @@
+{
+ "ext": [
+  -8400.0,
+  -1697.530353569046,
+  10000.096780776503,
+  7000.384788540246
+ ],
+ "layers": {
+  "0": {
+   "color": 7,
+   "frozen": false
+  },
+  "Defpoints": {
+   "color": 7,
+   "frozen": false
+  },
+  "벽체": {
+   "color": 1,
+   "frozen": false
+  },
+  "치수": {
+   "color": 3,
+   "frozen": false
+  },
+  "글자": {
+   "color": 5,
+   "frozen": false
+  },
+  "숨김": {
+   "color": 2,
+   "frozen": true
+  }
+ }
+}
