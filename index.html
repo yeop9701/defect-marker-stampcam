@@ -753,6 +753,15 @@
   .paste-choices button span{font-size:11.5px;color:var(--text-secondary);}
   .paste-place-bar{position:fixed;left:50%;top:132px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:8px;
     padding:8px 10px 8px 14px;border-radius:10px;background:var(--surface-1);border:1px solid var(--accent);box-shadow:0 6px 20px rgba(0,0,0,.3);font-size:12.5px;max-width:94vw;}
+  /* 고른 것 작업 줄 · 축척 (2026-12-04) */
+  .paste-place-bar.stage-bar{position:absolute;top:10px;right:14px;left:auto;transform:none;z-index:30;max-width:calc(100% - 28px);box-sizing:border-box;}
+  .sel-act-bar{padding:5px 6px 5px 12px;gap:6px;font-size:12px;border-color:var(--gridline);}
+  .sel-act-bar #selActText{color:var(--text-secondary);white-space:nowrap;}
+  .scale-cmd-bar{flex-wrap:wrap;border-color:#d81b60;}
+  .scale-cmd-bar .scale-n{color:var(--text-secondary);}
+  .scale-cmd-bar .scale-k{display:flex;align-items:center;gap:5px;white-space:nowrap;}
+  .scale-cmd-bar input{width:86px;font-size:14px;padding:4px 6px;}
+  .scale-cmd-bar .scale-info{color:#d81b60;font-weight:700;min-width:44px;}
   /* 캐드(DXF) (2026-12-03) */
   .cad-status{font-size:12px;color:var(--text-secondary);line-height:1.5;}
   .cad-status b{color:var(--text-primary);}
@@ -2043,6 +2052,13 @@
         </div>
       </div>
       <div class="canvas-stage">
+        <!-- 고른 것 작업 줄 · 축척(캐드 SCALE) (2026-12-04) -->
+        <div id="selActBar" class="paste-place-bar stage-bar sel-act-bar" style="display:none;">
+          <span id="selActText"></span>
+          <button type="button" class="tool" id="btnSelScale" title="축척 — 캐드 SCALE 처럼 기준점을 누르고 배율(또는 참조 길이)로 고른 것의 크기를 바꿉니다. 번호 원 크기·선 굵기는 그대로입니다">⤢ 축척</button>
+          <button type="button" class="tool" id="btnSelCadCopy" title="캐드로 복사 — 고른 것을 오토캐드 명령어(명령줄에 Ctrl+V)·스크립트·DXF 로 보냅니다 (Ctrl+Shift+C : 명령어로 바로 복사)">캐드로 복사</button>
+        </div>
+        <div id="scaleCmdBar" class="paste-place-bar stage-bar scale-cmd-bar" style="display:none;"></div>
         <!-- 「크게 보기」로 머리줄·도구줄을 접었을 때 돌아올 단추. 접힌 동안에만 보인다. -->
         <button type="button" class="canvas-max-exit" id="btnCanvasMaxExit" title="머리줄과 도구줄을 다시 폅니다 (Esc)"><svg class="icon"><use href="#i-collapse"/></svg> 크게 보기 끄기</button>
         <div class="canvas-wrap" id="canvasWrap">
@@ -2465,6 +2481,7 @@
             <input type="file" id="cadOverlayInput" />
           </label>
           <button type="button" id="btnCadExportCur" class="strong" style="width:100%;" title="지금 도면의 마킹·번호·그린 선을 DXF 로 저장합니다"><svg class="icon"><use href="#i-upload"/></svg> DXF로 저장 (현재 도면)</button>
+          <button type="button" id="btnCadSelCopyMenu" style="width:100%;" title="「선택」으로 고른 마킹·그린 것만 캐드로 — 명령어(명령줄에 붙여넣기)·스크립트·DXF"><svg class="icon"><use href="#i-select"/></svg> 고른 것만 캐드로 복사</button>
           <button type="button" id="btnCadExportAll" class="strong" style="width:100%;" title="기준점을 맞춘 모든 도면을 DXF 한 파일로 — 각 도면이 캐드 좌표 제자리에 놓이고, 층(레이어) 이름 앞에 도면 이름이 붙습니다"><svg class="icon"><use href="#i-archive"/></svg> DXF로 저장 (전체 도면)</button>
         </div>
         <div class="cad-hint">캐드 도면을 그대로 도면으로 쓰려면 「+ 도면 추가」에서 DXF 를 고르세요(좌표가 자동으로 맞습니다). DWG 는 캐드에서 「다른 이름으로 저장 → DXF」로 바꿔 넣습니다.
@@ -2635,6 +2652,30 @@
   <span id="cadPickText"></span>
   <button type="button" class="tool" id="btnCadPickUndo" style="display:none;">↶ 점 다시</button>
   <button type="button" class="tool" id="btnCadPickCancel">취소</button>
+</div>
+<div class="modal-backdrop" id="cadCopyBackdrop" style="display:none;">
+  <div class="modal-panel" style="width:min(560px, 96vw);">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title">캐드로 복사</div>
+        <div class="modal-sub" id="cadCopySub"></div>
+      </div>
+      <button type="button" id="btnCadCopyClose" class="icon-btn" title="닫기"><svg class="icon icon-lg"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="modal-body">
+      <div class="cad-hint" style="margin:0 0 10px;">오토캐드는 복사한 것을 자기 형식으로만 클립보드에 넣어, 브라우저와 Ctrl+C/Ctrl+V 로 바로 주고받지는 못합니다. 대신 아래 길로 보냅니다.</div>
+      <div class="paste-choices">
+        <button type="button" data-cadcopy="cmd"><b>명령어로 복사 → 캐드 명령줄에 붙여넣기</b><span>오토캐드 아래 명령줄(Command:)을 한 번 누르고 Ctrl+V — 그 자리에 바로 그려집니다. 되돌리기는 U 한 번</span></button>
+        <button type="button" data-cadcopy="scr"><b>스크립트 파일(.scr)로 저장</b><span>고른 것이 많을 때 — 캐드에서 SCRIPT 명령으로 이 파일을 고르거나, 파일을 캐드 창에 끌어다 놓습니다</span></button>
+        <button type="button" data-cadcopy="dxf"><b>DXF 파일로 저장 (고른 것만)</b><span>캐드에서 INSERT → 이 파일, 삽입점 0,0 · 축척 1 · 회전 0 → 분해(EXPLODE)</span></button>
+      </div>
+      <hr class="sep" />
+      <div class="panel-title">캐드 → 웹앱</div>
+      <div class="cad-hint">캐드에서 가져올 것을 고른 뒤 <b>DXFOUT</b> → 저장 창의 「도구 › 옵션 › DXF 옵션」에서 <b>객체 선택</b>을 켜고 저장 → 고르기.
+        저장한 DXF 를 이 도면 위에 <b>끌어다 놓거나</b>, 탐색기에서 파일을 복사(Ctrl+C)해 여기서 <b>Ctrl+V</b> 하면 「지금 도면 위에 선으로」 제자리에 들어옵니다(이 도면에 기준점이 있어야 합니다). 들어온 선은 골라진 채라 바로 옮기거나 축척을 바꿀 수 있습니다.</div>
+      <div style="margin-top:8px;"><button type="button" class="tool" id="btnCadCopyImport">DXF 고르기…</button></div>
+    </div>
+  </div>
 </div>
 <div class="modal-backdrop" id="cadRefBackdrop" style="display:none;">
   <div class="modal-panel" style="width:min(520px, 96vw);">
@@ -4050,8 +4091,8 @@
   // 배포할 때 아래 두 값을 손으로 갱신한다. APP_BUILD 는 service-worker.js 의 CACHE_VERSION 과
   // 같아야 한다(tests/test-1123d.mjs 가 대조). 「설정」 맨 아래와 결함 목록 아래에 보여, 폰에 새 버전이
   // 떴는지 사용자가 바로 확인할 수 있다(2026-11-23 — 예전 표기 "Ver 2.5 (2026-10-19)" 는 갱신이 멈춰 있었다).
-  const APP_BUILD = 'sc34';
-  const APP_BUILD_DATE = '2026-11-30';
+  const APP_BUILD = 'sc35';
+  const APP_BUILD_DATE = '2026-12-04';
   // "미저장 변경사항이 있는가"를 매번 전체 스냅샷을 JSON.stringify해서 비교하면(특히 사진·도면
   // 이미지가 많을 때) beforeunload/자동저장 틱마다 무거운 직렬화가 반복된다. 대신 마커·도면·프로젝트
   // 정보를 실제로 바꾸는 지점에서 markDirty()/markImagesDirty()를 호출해 플래그만 세우고, 파일
@@ -5233,6 +5274,7 @@
     pendingRectCreate = null; eraseCursorPt = null; pendingAction = null;
     if(typeof pastePlace !== 'undefined' && pastePlace){ pastePlace = null; const pb = document.getElementById('pastePlaceBar'); if(pb) pb.style.display = 'none'; }
     if(typeof cadPick !== 'undefined' && cadPick){ cadPick = null; const cb = document.getElementById('cadPickBar'); if(cb) cb.style.display = 'none'; }
+    if(typeof scaleCmd !== 'undefined' && scaleCmd) cancelScaleCmd();   // 미리보기로 바뀐 것을 되돌리고 넘어간다
     activeDrawingId = id;
     selectedIds = new Set();
     clearSketchSelection(); // 고른 획 id는 그 도면 안에서만 뜻이 있다
@@ -5962,7 +6004,10 @@
     if(images.length>0) addImagesFromFiles(images);
     if(pdfs.length>0) addPdfFiles(pdfs);
     if(dxfs.length>0){
-      openCadImport(dxfs[0], 'new');
+      // 기준점이 있는 도면을 보고 있으면 「지금 도면 위에 선으로」가 기본 — 캐드에서 고른 것만 DXF 로 저장해
+      // 끌어다 놓는 것이 캐드 → 웹앱 "붙여넣기"다(2026-12-04). 창에서 「새 도면으로」로 바꿀 수 있다.
+      const dCur = getActiveDrawing();
+      openCadImport(dxfs[0], dCur && dCur.cad ? 'overlay' : 'new');
       if(dxfs.length>1) showToast(`DXF 는 한 번에 하나씩 가져옵니다 — 「${dxfs[0].name}」부터 엽니다.`);
     }
     if(dxfs.length===0 && files.some(f=> /\.dwg$/i.test(f.name||''))) showToast('DWG 는 바로 읽지 못합니다 — 캐드에서 「다른 이름으로 저장 → DXF」로 바꿔 넣어 주세요.');
@@ -7818,6 +7863,7 @@
     // 「선택」에서 그린 선을 골랐다/놓았다에 따라 떠 있는 바를 띄우거나 숨긴다(바뀔 때만 다시 잰다).
     { const st = sketchTool === 'pick' && selectedSketchIds.size > 0;
       if(st !== lastPickBarState){ lastPickBarState = st; updateCanvasFloatBar(); } }
+    updateSelActBar();
     if(!renderBaseLayer()) return;
     renderMarkerLayer();
   }
@@ -7957,6 +8003,7 @@
     drawInteractionOverlay(ctx, w, h);
     drawPastePlaceOverlay(ctx, w, h);
     drawCadPickOverlay(ctx, w, h);
+    drawScaleCmdOverlay(ctx, w, h);
     drawCoordGuideOverlay(ctx, w, h);
   }
 
@@ -8696,6 +8743,8 @@
     renderDrawingTabs(); setActiveDrawing(activeDrawingId);
   }
   function undo(){
+    // 축척 미리보기 중에는 실행취소 = 축척 취소(아직 기록을 남기지 않았다)
+    if(typeof scaleCmd !== 'undefined' && scaleCmd){ cancelScaleCmd(); return; }
     const last = undoStack.pop(); if(!last) return;
     markDirty();
     if(last.type==='drawing'){
@@ -12162,6 +12211,7 @@
     if(t && cropMode) exitCropMode();
     if(sketchTextEditor) closeSketchTextEditor(true);
     const prevTool = sketchTool;
+    if(t !== 'pick' && typeof scaleCmd !== 'undefined' && scaleCmd) cancelScaleCmd();
     sketchTool = t || null;
     // 「선택」에서 다른 도구로 넘어가면 골라둔 획을 놓아준다 — 그리는 도구에서는 조절점을 잡을 수
     // 없는데 화면에는 계속 떠 있어, 왜 안 잡히는지 알 수 없는 표시가 되기 때문이다.
@@ -16963,6 +17013,10 @@
     // 그린 것을 도면 사이로 옮기는 길 — 골라 둔 획을 복사·잘라내기 해두었다가 다른 도면 탭에서
     // 붙여넣는다. Ctrl+V는 "복사해 둔 것이 있고 지금 그리기/선택 중일 때"만 가로챈다 — 그러지
     // 않으면 캡처 도구에서 복사한 이미지를 도면으로 붙여넣는 기존 길을 막아버린다.
+    // 고른 것을 오토캐드 명령어로 바로 복사(2026-12-04) — 캐드 명령줄에 Ctrl+V
+    if((e.ctrlKey||e.metaKey) && e.shiftKey && !isEditing && e.code==='KeyC' && sketchTool==='pick' && (selectedSketchIds.size>0 || selectedIds.size>0)){
+      e.preventDefault(); copySelectionAsCadCommands(); return;
+    }
     if((e.ctrlKey||e.metaKey) && !e.shiftKey && !isEditing && e.code==='KeyC' && sketchTool && selectedSketchIds.size>0){
       e.preventDefault(); copySelectedSketch(false); return;
     }
@@ -17004,6 +17058,8 @@
       if(isCadImportOpen()){ e.preventDefault(); closeCadImport(); return; }
       if(isCadRefOpen()){ e.preventDefault(); closeCadRefModal(); cadRefEdit = null; return; }
       if(cadPick){ e.preventDefault(); cancelCadPick(); return; }
+      if(isCadCopyOpen()){ e.preventDefault(); closeCadCopyModal(); return; }
+      if(scaleCmd){ e.preventDefault(); cancelScaleCmd(); return; }
       // 「모든 도면 자르기」 미리보기는 자르기 모드 위에 뜬다 — 자르기보다 먼저 닫아야 한다.
       if(isCropAllOpen()){ e.preventDefault(); closeCropAllModal(); return; }
       if(cropMode){ e.preventDefault(); exitCropMode(); return; }
@@ -17303,6 +17359,8 @@
     if(pastePlace && pastePlacePointerDown(d, p, e)) return;
     // 캐드 기준점 찍는 중 — 누른 자리가 기준점(2026-12-03)
     if(cadPick && cadPickPointerDown(d, p, e)) return;
+    // 축척 — 기준점·참조 점을 누르는 중(2026-12-04)
+    if(scaleCmd && scaleCmdPointerDown(d, p, e)) return;
 
     // 「+ 가지」를 누른 뒤 = 이번에 누르는 자리가 새 가지 인출선의 끝이다. 누른 채 끌면 이어서 맞춘다.
     if(branchPlace){
@@ -18088,6 +18146,9 @@
       const tag = document.activeElement && document.activeElement.tagName;
       if(tag==='INPUT' || tag==='TEXTAREA' || tag==='SELECT') return;
       const items = Array.from((e.clipboardData && e.clipboardData.items) || []);
+      // 탐색기에서 복사한 DXF 파일 — 끌어다 놓기와 같은 길(2026-12-04)
+      const dxf = items.filter(it=> it.kind==='file').map(it=> it.getAsFile()).filter(f=> f && isDxfFile(f));
+      if(dxf.length){ e.preventDefault(); addDrawingFiles(dxf); return; }
       const imgs = items.filter(it=> it.kind==='file' && /^image\//.test(it.type))
                         .map(it=> it.getAsFile()).filter(Boolean);
       if(imgs.length===0) return;
@@ -19628,12 +19689,14 @@
     for(let off=-diag; off<=diag; off+=step) seg(cx - cy + off, 1);
     if(hatch === 'cross') for(let off=-diag; off<=diag; off+=step) seg(cx + cy + off, -1);
   }
-  function cadMarkerEntities(W, d, T, pre){
+  // only : 이 id 들만(고른 것만 캐드로 보낼 때, 2026-12-04). 번호는 도면 전체 순서 그대로.
+  function cadMarkerEntities(W, d, T, pre, only){
     const w = d.naturalW, h = d.naturalH, r = markerRadiusNatural(d);
     const F = (x, y)=> T.fwd(x, y);
-    const hideStatus = !isStatusExportShown();
+    const hideStatus = !isStatusExportShown() && !only;
     let n = 0;
     d.markers.forEach((m, idx)=>{
+      if(only && !only.has(m.id)) return;
       if(hideStatus && isStatusPhotoKey(m.typeKey)) return;   // 「현황사진 마킹」을 끈 저장(PNG·PDF 와 같게)
       const type = getType(m.typeKey);
       const layer = W.layer(pre + (isStatusPhotoKey(m.typeKey) ? '현황_' : '결함_') + type.label, Cad.hexToAci(type.color));
@@ -19671,9 +19734,9 @@
     out.push(pts[pts.length-1]);
     return out;
   }
-  function cadSketchEntities(W, d, T, pre){
+  function cadSketchEntities(W, d, T, pre, only){
     const F = (x, y)=> T.fwd(x, y), k = T.k;
-    const list = d.sketch || [];
+    const list = (d.sketch || []).filter(s=> !only || only.has(s.id));
     if(!list.length) return 0;
     const layer = W.layer(pre + '그리기', 7);
     const textLayer = W.layer(pre + '그리기_글자', 7);
@@ -20219,9 +20282,387 @@
     const clean = sanitizeSketch(out);
     d.sketch = (d.sketch || []).concat(clean);
     closeCadImport();
-    renderCanvas();
-    showToast(`DXF 에서 선 ${clean.length - texts}개 · 글자 ${texts}개를 「그리기」로 가져왔습니다 — 실행취소로 되돌릴 수 있습니다.`);
+    // 가져온 것을 골라 둔다 — 붙여넣은 뒤 바로 옮기거나 축척을 바꿀 수 있게(2026-12-04)
+    if(sketchTool !== 'pick') setSketchTool('pick');
+    clearSelection();
+    selectedSketchIds = new Set(clean.map(s=> s.id));
+    renderCanvas(); updateModeHint();
+    showToast(`DXF 에서 선 ${clean.length - texts}개 · 글자 ${texts}개를 「그리기」로 가져와 골라 두었습니다 — 실행취소로 되돌릴 수 있습니다.`);
   }
+
+  // ======================================================================
+  // 고른 것 축척(캐드 SCALE) · 캐드로 복사 (2026-12-04)
+  // ----------------------------------------------------------------------
+  // 「선택」으로 마킹·그린 선을 고르면 도면 위쪽에 작은 줄이 뜬다 : [축척] [캐드로 복사]
+  //   · 축척 : 캐드 SCALE 과 같은 순서 — 기준점(그 자리는 그대로) → 배율(0.5, 2, 1/2 …) 또는
+  //            참조(지금 길이 두 점 → 새 길이 숫자나 두 점). 적는 동안 도면에 바로 미리 보이고,
+  //            「적용」 전까지는 실행취소 기록도 남기지 않는다(취소하면 처음 그대로).
+  //            마킹은 위치·인출선 길이·범위 크기가 함께 커지고, 번호 원 크기와 선 굵기는 그대로다
+  //            (캐드에서 도면을 키워도 문자·치수 크기는 따로 두는 것과 같은 약속). 글자는 크기도 함께.
+  //   · 캐드로 복사 : 오토캐드는 자기 형식으로만 클립보드에 넣어 브라우저와 바로 Ctrl+C/V 가 안 된다.
+  //            그래서 ① 명령어 글(명령줄에 Ctrl+V 하면 그려짐) ② 같은 글의 .scr ③ 고른 것만 DXF 셋을 준다.
+  //            캐드 → 웹앱은 고른 것만 DXF 로 저장(DXFOUT 객체 선택)한 파일을 도면 위에 끌어다 놓거나
+  //            탐색기에서 복사해 Ctrl+V — 기준점이 있는 도면이면 「지금 도면 위에 선으로」가 기본이다.
+  // ======================================================================
+  function selectedItems(d){
+    if(!d || sketchTool !== 'pick') return { markers: [], strokes: [] };
+    return { markers: (d.markers || []).filter(m=> selectedIds.has(m.id)), strokes: selectedSketchStrokes(d) };
+  }
+  function updateSelActBar(){
+    const bar = document.getElementById('selActBar'); if(!bar) return;
+    const d = getActiveDrawing();
+    const it = selectedItems(d);
+    const busy = !!scaleCmd || !!cadPick || !!pastePlace || cropMode || gridViewMode || !!branchPlace;
+    const show = !busy && (it.markers.length + it.strokes.length) > 0;
+    bar.style.display = show ? 'flex' : 'none';
+    if(!show) return;
+    const t = [it.markers.length ? '마킹 ' + it.markers.length : '', it.strokes.length ? '그린 것 ' + it.strokes.length : ''].filter(Boolean).join(' · ');
+    const el = document.getElementById('selActText');
+    if(el.textContent !== t) el.textContent = t;
+  }
+
+  // ---------- 축척 ----------
+  var scaleCmd = null;   // { drawingId, step, ids:{m:[],s:[]}, orig:{m:{},s:{}}, base, k, ref:[], nw:[], refLen }
+  const SCALE_K_MIN = 0.01, SCALE_K_MAX = 100;
+  // 바뀌는 칸만 들고 있다 — 마커에는 사진 같은 큰 값이 함께 있어 통째로 복사하면 미리보기마다 무겁다
+  const SCALE_M_KEYS = ['xPct','yPct','lenMult','branches','rectXPct','rectYPct','rectWPct','rectHPct'];
+  const SCALE_S_KEYS = ['pts','fontSize'];
+  function pickGeom(o, keys){
+    const r = {};
+    keys.forEach(k=>{ if(o[k] !== undefined) r[k] = JSON.parse(JSON.stringify(o[k])); });
+    return r;
+  }
+  function restoreObj(target, src, keys){
+    keys.forEach(k=>{
+      if(src[k] === undefined) delete target[k];
+      else target[k] = JSON.parse(JSON.stringify(src[k]));
+    });
+  }
+  function startScaleCmd(){
+    const d = getActiveDrawing();
+    const it = selectedItems(d);
+    if(!d || (it.markers.length + it.strokes.length) === 0){ showToast('먼저 「선택」으로 크기를 바꿀 마킹·그린 것을 고르세요.'); return; }
+    if(cadPick) cancelCadPick();
+    if(scaleCmd) cancelScaleCmd();
+    const orig = { m:{}, s:{} };
+    it.markers.forEach(m=> orig.m[m.id] = pickGeom(m, SCALE_M_KEYS));
+    it.strokes.forEach(s=> orig.s[s.id] = pickGeom(s, SCALE_S_KEYS));
+    scaleCmd = { drawingId: d.id, step: 'base', orig, base: null, k: 1, ref: [], nw: [], refLen: 0 };
+    renderScaleCmdBar();
+    renderCanvas();
+  }
+  // 고른 것 전체를 감싸는 사각형의 가운데(도면 그림 %) — 「가운데 기준」 단추
+  function selectionCenterPct(d){
+    const W = d.naturalW, H = d.naturalH;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const add = (x, y)=>{ if(x<x0)x0=x; if(y<y0)y0=y; if(x>x1)x1=x; if(y>y1)y1=y; };
+    const r = markerRadiusNatural(d);
+    Object.keys(scaleCmd.orig.m).forEach(id=>{
+      const m = d.markers.find(x=> x.id === id); if(!m) return;
+      const g = leaderGeomFor(d, m, W, H, r);
+      add(g.bx, g.by); add(g.tx, g.ty);
+      if(m.rectWPct){ add((m.rectXPct||0)/100*W, (m.rectYPct||0)/100*H); add(((m.rectXPct||0)+m.rectWPct)/100*W, ((m.rectYPct||0)+(m.rectHPct||0))/100*H); }
+    });
+    (d.sketch || []).forEach(s=>{
+      if(!scaleCmd.orig.s[s.id]) return;
+      const b = strokeWorldBoundsNatural(d, s); if(b){ add(b.x0, b.y0); add(b.x1, b.y1); }
+    });
+    if(!isFinite(x0)) return { x:50, y:50 };
+    return { x: (x0+x1)/2/W*100, y: (y0+y1)/2/H*100 };
+  }
+  // 원래 모습에서 k 배 — 미리보기·적용 모두 이것 하나(늘 원본에서 다시 계산하므로 오차가 쌓이지 않는다)
+  function applyScaleK(d, k){
+    const sc = scaleCmd; if(!sc || !sc.base) return;
+    const W = d.naturalW, H = d.naturalH;
+    const F = { x: sc.base.x/100*W, y: sc.base.y/100*H };
+    const sx = v=> (F.x + (v/100*W - F.x)*k)/W*100;
+    const sy = v=> (F.y + (v/100*H - F.y)*k)/H*100;
+    d.markers.forEach(m=>{
+      const o = sc.orig.m[m.id]; if(!o) return;
+      restoreObj(m, o, SCALE_M_KEYS);
+      if(k === 1) return;
+      m.xPct = clamp(sx(o.xPct), 0, 100); m.yPct = clamp(sy(o.yPct), 0, 100);
+      const lm = (typeof o.lenMult === 'number' && isFinite(o.lenMult) && o.lenMult > 0) ? o.lenMult : 1;
+      m.lenMult = lm * k;
+      if(Array.isArray(o.branches)) m.branches = o.branches.map(b=> Object.assign({}, b, { lenMult: (b.lenMult || 1) * k }));
+      if(o.rectXPct !== undefined && o.rectXPct !== null){
+        m.rectXPct = sx(o.rectXPct); m.rectYPct = sy(o.rectYPct);
+        m.rectWPct = (o.rectWPct || 0) * k; m.rectHPct = (o.rectHPct || 0) * k;
+      }
+    });
+    const fixN = { x: F.x, y: F.y };
+    (d.sketch || []).forEach(s=>{
+      const o = sc.orig.s[s.id]; if(!o) return;
+      restoreObj(s, o, SCALE_S_KEYS);
+      if(k !== 1) scaleStrokeAround(d, s, o, fixN, k, k);
+    });
+  }
+  function restoreScaleOrig(d){
+    const sc = scaleCmd; if(!sc || !d) return;
+    d.markers.forEach(m=>{ if(sc.orig.m[m.id]) restoreObj(m, sc.orig.m[m.id], SCALE_M_KEYS); });
+    (d.sketch || []).forEach(s=>{ if(sc.orig.s[s.id]) restoreObj(s, sc.orig.s[s.id], SCALE_S_KEYS); });
+  }
+  function scaleCmdDrawing(){
+    const sc = scaleCmd; if(!sc) return null;
+    return drawings.find(x=> x.id === sc.drawingId) || null;
+  }
+  // "2" "0.5" "1/2" "1:100"(= 1/100) "50%" 를 배율로
+  function parseScaleFactor(raw){
+    const s = String(raw == null ? '' : raw).trim().replace(/,/g, '.').replace(/\s+/g, '');
+    if(!s) return NaN;
+    let m;
+    if((m = s.match(/^(\d*\.?\d+)%$/))) return Number(m[1])/100;
+    if((m = s.match(/^(\d*\.?\d+)[\/:](\d*\.?\d+)$/))) return Number(m[2]) > 0 ? Number(m[1])/Number(m[2]) : NaN;
+    if(/^\d*\.?\d+$/.test(s)) return Number(s);
+    return NaN;
+  }
+  function scaleUnit(d){ return d && d.cad ? '캐드' : '그림 px'; }
+  function scaleLenOf(d, a, b){
+    const px = Math.hypot((a.x-b.x)/100*d.naturalW, (a.y-b.y)/100*d.naturalH);
+    return d.cad ? px * cadSimFor(d).k : px;
+  }
+  function setScalePreview(k){
+    const sc = scaleCmd, d = scaleCmdDrawing(); if(!sc || !d) return;
+    const ok = isFinite(k) && k > 0;
+    sc.k = ok ? clamp(k, SCALE_K_MIN, SCALE_K_MAX) : 1;
+    applyScaleK(d, sc.k);
+    renderCanvas();
+    const info = document.getElementById('scaleCmdInfo');
+    if(info) info.textContent = ok ? `× ${cadFmt(sc.k)}` : '숫자를 적으세요';
+  }
+  function renderScaleCmdBar(){
+    const bar = document.getElementById('scaleCmdBar'); if(!bar) return;
+    const sc = scaleCmd;
+    if(!sc){ bar.style.display = 'none'; updateSelActBar(); return; }
+    const d = scaleCmdDrawing();
+    const n = Object.keys(sc.orig.m).length + Object.keys(sc.orig.s).length;
+    const head = `<b>축척</b> <span class="scale-n">${n}개</span> `;
+    const cancel = `<button type="button" class="tool" data-scale="cancel">취소</button>`;
+    let html;
+    if(sc.step === 'base'){
+      html = head + '<span>기준점을 누르세요 — 그 점은 제자리에 남습니다</span>'
+        + `<button type="button" class="tool" data-scale="center" title="고른 것 전체의 가운데를 기준점으로">가운데 기준</button>` + cancel;
+    } else if(sc.step === 'factor'){
+      html = head + `<label class="scale-k">배율 <input type="text" id="scaleCmdK" inputmode="decimal" autocomplete="off" value="${sc.kText || ''}" placeholder="예: 2, 0.5, 1/2" /></label>`
+        + `<span class="scale-info" id="scaleCmdInfo"></span>`
+        + `<button type="button" class="tool" data-scale="k" data-k="0.5">½</button><button type="button" class="tool" data-scale="k" data-k="2">2</button>`
+        + `<button type="button" class="tool" data-scale="ref" title="도면에서 두 점으로 지금 길이를 재고, 바꿀 길이를 적어 배율을 정합니다(캐드 SCALE 의 참조)">참조…</button>`
+        + `<button type="button" class="tool primary" data-scale="apply">적용</button>` + cancel;
+    } else if(sc.step === 'ref1' || sc.step === 'ref2'){
+      html = head + `<span><b>참조</b> — 지금 길이의 ${sc.step === 'ref1' ? '<b>첫 점</b>' : '<b>둘째 점</b>'}을 누르세요</span>` + cancel;
+    } else if(sc.step === 'new1' || sc.step === 'new2'){
+      html = head + `<span><b>새 길이</b>의 ${sc.step === 'new1' ? '<b>첫 점</b>' : '<b>둘째 점</b>'}을 누르세요</span>` + cancel;
+    } else {   // refNew
+      html = head + `<span>지금 길이 <b>${cadFmt(sc.refLen)}</b> ${scaleUnit(d)} →</span>`
+        + `<label class="scale-k">새 길이 <input type="text" id="scaleCmdNew" inputmode="decimal" autocomplete="off" value="${sc.newText || ''}" /></label>`
+        + `<span class="scale-info" id="scaleCmdInfo"></span>`
+        + `<button type="button" class="tool" data-scale="newpts" title="새 길이도 도면에서 두 점으로 잽니다">두 점 찍기</button>`
+        + `<button type="button" class="tool primary" data-scale="apply">적용</button>` + cancel;
+    }
+    bar.innerHTML = html;
+    bar.style.display = 'flex';
+    updateSelActBar();
+    const inp = document.getElementById('scaleCmdK') || document.getElementById('scaleCmdNew');
+    if(inp){
+      onScaleInput();
+      // 휴대폰·태블릿은 자판이 도면을 가리므로 저절로 띄우지 않는다
+      const coarse = (()=>{ try{ return matchMedia('(hover: none)').matches; }catch(e){ return false; } })();
+      if(!isMobileDevice() && !coarse) setTimeout(()=>{ try{ inp.focus(); inp.select(); }catch(e){} }, 0);
+    }
+  }
+  function onScaleInput(){
+    const sc = scaleCmd; if(!sc) return;
+    const kIn = document.getElementById('scaleCmdK');
+    if(kIn){ sc.kText = kIn.value; setScalePreview(parseScaleFactor(kIn.value)); return; }
+    const nIn = document.getElementById('scaleCmdNew');
+    if(nIn){
+      sc.newText = nIn.value;
+      const v = parseScaleFactor(nIn.value);
+      setScalePreview(sc.refLen > 0 ? v / sc.refLen : NaN);
+    }
+  }
+  function scaleCmdPointerDown(d, p, e){
+    const sc = scaleCmd; if(!sc) return false;
+    if(sc.drawingId !== d.id){ cancelScaleCmd(); return false; }
+    if(e.preventDefault) e.preventDefault();
+    if(sc.step === 'factor' || sc.step === 'refNew') return true;   // 숫자를 적는 중 — 도면을 눌러도 아무 일 없음
+    const cv = document.getElementById('mainCanvas');
+    const rect = cv.getBoundingClientRect();
+    const dpr = rect.width > 0 ? cv.width / rect.width : 1;
+    const pct = cadSnapPct(d, canvasPtToPct(p), (isTouchEvent(e) ? 22 : 12) * dpr, cv.width, cv.height);
+    const q = { x: pct.x, y: pct.y };
+    if(sc.step === 'base'){ sc.base = q; sc.step = 'factor'; }
+    else if(sc.step === 'ref1'){ sc.ref = [q]; sc.step = 'ref2'; }
+    else if(sc.step === 'ref2'){
+      const L = scaleLenOf(d, sc.ref[0], q);
+      if(!(L > 0) || Math.hypot((q.x-sc.ref[0].x)/100*cv.width, (q.y-sc.ref[0].y)/100*cv.height) < 4*dpr){ showToast('두 점이 너무 가깝습니다 — 둘째 점을 다시 누르세요.'); return true; }
+      sc.ref.push(q); sc.refLen = L; sc.step = 'refNew'; sc.newText = '';
+    }
+    else if(sc.step === 'new1'){ sc.nw = [q]; sc.step = 'new2'; }
+    else if(sc.step === 'new2'){
+      sc.nw.push(q);
+      const L = scaleLenOf(d, sc.nw[0], q);
+      sc.newText = cadFmt(L);
+      sc.step = 'refNew';
+    }
+    renderScaleCmdBar();
+    renderCanvas();
+    return true;
+  }
+  function cancelScaleCmd(){
+    const d = scaleCmdDrawing();
+    if(d) restoreScaleOrig(d);
+    scaleCmd = null;
+    renderScaleCmdBar();
+    renderCanvas();
+  }
+  function applyScaleCmd(){
+    const sc = scaleCmd, d = scaleCmdDrawing(); if(!sc || !d) return;
+    if(!sc.base){ showToast('기준점을 먼저 누르세요.'); return; }
+    const k = sc.k;
+    if(!(isFinite(k) && k > 0) || Math.abs(k - 1) < 1e-9){ showToast('배율이 1 이면 바뀌는 것이 없습니다 — 다른 값을 적으세요.'); return; }
+    // 실행취소에는 "바꾸기 전" 모습이 실려야 하므로, 잠깐 원래대로 돌려 기록한 뒤 다시 적용한다
+    restoreScaleOrig(d);
+    pushUndo(d);
+    applyScaleK(d, k);
+    d.markers.forEach(m=>{ if(sc.orig.m[m.id] && m.typeKey === 'tilt_pos') updateTiltMarker(m); });
+    const n = Object.keys(sc.orig.m).length + Object.keys(sc.orig.s).length;
+    scaleCmd = null;
+    markDirty();
+    renderScaleCmdBar();
+    renderCanvas(); renderTable();
+    showToast(`고른 ${n}개를 ${cadFmt(k)}배로 바꿨습니다 — 실행취소(Ctrl+Z)로 되돌릴 수 있습니다.`);
+  }
+  function drawScaleCmdOverlay(ctx, w, h){
+    const sc = scaleCmd, d = getActiveDrawing();
+    if(!sc || !d || sc.drawingId !== d.id) return;
+    const cv = document.getElementById('mainCanvas');
+    const rect = cv.getBoundingClientRect();
+    const u = rect.width > 0 ? cv.width / rect.width : 1;
+    const P = q=> ({ x: q.x/100*w, y: q.y/100*h });
+    ctx.save();
+    const cross = (q, col)=>{
+      const c = P(q);
+      ctx.strokeStyle = col; ctx.lineWidth = 2*u;
+      ctx.beginPath(); ctx.moveTo(c.x-14*u, c.y); ctx.lineTo(c.x+14*u, c.y); ctx.moveTo(c.x, c.y-14*u); ctx.lineTo(c.x, c.y+14*u); ctx.stroke();
+      ctx.beginPath(); ctx.arc(c.x, c.y, 6*u, 0, Math.PI*2); ctx.stroke();
+    };
+    const seg = (a, b, col)=>{
+      const A = P(a), B = P(b);
+      ctx.strokeStyle = col; ctx.lineWidth = 2*u; ctx.setLineDash([6*u, 4*u]);
+      ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke(); ctx.setLineDash([]);
+    };
+    if(sc.base) cross(sc.base, '#d81b60');
+    sc.ref.forEach(q=> cross(q, '#1e88e5'));
+    if(sc.ref.length === 2) seg(sc.ref[0], sc.ref[1], '#1e88e5');
+    sc.nw.forEach(q=> cross(q, '#2e7d32'));
+    if(sc.nw.length === 2) seg(sc.nw[0], sc.nw[1], '#2e7d32');
+    ctx.restore();
+  }
+  document.getElementById('scaleCmdBar').addEventListener('click', e=>{
+    const b = e.target.closest('[data-scale]'); if(!b || !scaleCmd) return;
+    const a = b.dataset.scale;
+    const d = scaleCmdDrawing();
+    if(a === 'cancel'){ cancelScaleCmd(); return; }
+    if(a === 'center'){ if(d){ scaleCmd.base = selectionCenterPct(d); scaleCmd.step = 'factor'; renderScaleCmdBar(); renderCanvas(); } return; }
+    if(a === 'k'){ scaleCmd.kText = b.dataset.k; const inp = document.getElementById('scaleCmdK'); if(inp) inp.value = b.dataset.k; onScaleInput(); return; }
+    if(a === 'ref'){ if(d) restoreScaleOrig(d); scaleCmd.k = 1; scaleCmd.ref = []; scaleCmd.nw = []; scaleCmd.step = 'ref1'; renderScaleCmdBar(); renderCanvas(); return; }
+    if(a === 'newpts'){ if(d) restoreScaleOrig(d); scaleCmd.k = 1; scaleCmd.nw = []; scaleCmd.step = 'new1'; renderScaleCmdBar(); renderCanvas(); return; }
+    if(a === 'apply') applyScaleCmd();
+  });
+  document.getElementById('scaleCmdBar').addEventListener('input', e=>{
+    if(e.target && (e.target.id === 'scaleCmdK' || e.target.id === 'scaleCmdNew')) onScaleInput();
+  });
+  document.getElementById('scaleCmdBar').addEventListener('keydown', e=>{
+    if(!(e.target && (e.target.id === 'scaleCmdK' || e.target.id === 'scaleCmdNew'))) return;
+    if(e.key === 'Enter'){ e.preventDefault(); applyScaleCmd(); }
+    else if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); cancelScaleCmd(); }
+  });
+
+  // ---------- 캐드로 복사 ----------
+  function selectedCadOnly(d){
+    const it = selectedItems(d);
+    return { m: new Set(it.markers.map(m=> m.id)), s: new Set(it.strokes.map(s=> s.id)), n: it.markers.length + it.strokes.length };
+  }
+  // kind : 'cmd'(명령어 글) | 'scr'(같은 글, CP949 바이트) | 'dxf'
+  function buildSelectionCad(kind){
+    if(!cadReady()) return null;
+    const d = getActiveDrawing();
+    const sel = selectedCadOnly(d);
+    if(!d || !sel.n){ showToast('먼저 「선택」으로 캐드로 보낼 마킹·그린 것을 고르세요.'); return null; }
+    renumberDrawingMarkers(d, { silent:true });
+    const W = kind === 'dxf' ? new Cad.DxfWriter() : new Cad.ScriptWriter();
+    const T = cadSimFor(d);
+    const nm = cadMarkerEntities(W, d, T, '', sel.m);
+    const ns = cadSketchEntities(W, d, T, '', sel.s);
+    return { W, d, nm, ns };
+  }
+  async function writeClipboardText(text){
+    try{ if(navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(text); return true; } }catch(e){}
+    try{
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+      document.body.appendChild(ta); ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    }catch(e){ return false; }
+  }
+  function cadRefWarn(d){ return d && d.cad ? '' : '\n이 도면은 캐드 기준점이 없어 그림 1px = 캐드 1 자리로 갑니다 — 원래 캐드 도면 제자리에 놓으려면 「기준점 맞추기」를 먼저 하세요.'; }
+  let lastCadCommandText = '';   // 검사용
+  async function copySelectionAsCadCommands(){
+    const r = buildSelectionCad('cmd'); if(!r) return false;
+    const text = r.W.toString();
+    lastCadCommandText = text;
+    const ok = await writeClipboardText(text);
+    if(!ok){ showToast('클립보드에 넣지 못했습니다 — 「스크립트 파일(.scr)로 저장」을 쓰세요.'); return false; }
+    closeCadCopyModal();
+    showToast(`캐드 명령어로 복사했습니다(마킹 ${r.nm} · 그린 것 ${r.ns}) — 오토캐드 아래 명령줄을 한 번 누르고 Ctrl+V 하세요. 되돌리기는 U 한 번.` + cadRefWarn(r.d));
+    return true;
+  }
+  function saveSelectionScript(){
+    const r = buildSelectionCad('scr'); if(!r) return;
+    deliverFile(new Blob([r.W.toBytes()], { type:'text/plain' }), filenameBase() + '_' + sanitizeFilename(r.d.name) + '_고른것.scr');
+    closeCadCopyModal();
+    showToast(`스크립트(.scr)로 저장했습니다 — 오토캐드에서 SCRIPT 명령으로 이 파일을 고르거나, 파일을 캐드 창에 끌어다 놓으세요.` + cadRefWarn(r.d));
+  }
+  function saveSelectionDxf(){
+    const r = buildSelectionCad('dxf'); if(!r) return;
+    deliverFile(new Blob([r.W.toBytes()], { type:'application/dxf' }), filenameBase() + '_' + sanitizeFilename(r.d.name) + '_고른것.dxf');
+    closeCadCopyModal();
+    showToast(`고른 것만 DXF 로 저장했습니다(마킹 ${r.nm} · 그린 것 ${r.ns}) — 캐드에서 INSERT 로 이 파일, 삽입점 0,0 · 축척 1 · 회전 0 으로 넣고 분해(EXPLODE)하면 제자리입니다.` + cadRefWarn(r.d));
+  }
+  function isCadCopyOpen(){ const b = document.getElementById('cadCopyBackdrop'); return !!b && b.style.display !== 'none'; }
+  function openCadCopyModal(){
+    const d = getActiveDrawing();
+    const sel = selectedCadOnly(d);
+    const it = selectedItems(d);
+    document.getElementById('cadCopySub').innerHTML = sel.n
+      ? `고른 것 : ${[it.markers.length ? '마킹 ' + it.markers.length + '개' : '', it.strokes.length ? '그린 것 ' + it.strokes.length + '개' : ''].filter(Boolean).join(' · ')}`
+        + (d && d.cad ? ' · 기준점 <b>맞춤</b> — 캐드 도면 제자리로 갑니다' : ' · 기준점 <b>없음</b> — 캐드에 넣으면 제자리가 아닙니다(「기준점 맞추기」 먼저)')
+      : '고른 것이 없습니다 — 「선택」으로 고른 뒤 다시 여세요. 캐드 → 웹앱은 아래에서 할 수 있습니다.';
+    document.querySelectorAll('#cadCopyBackdrop [data-cadcopy]').forEach(b=> b.disabled = !sel.n);
+    document.getElementById('cadCopyBackdrop').style.display = 'flex';
+  }
+  function closeCadCopyModal(){ const b = document.getElementById('cadCopyBackdrop'); if(b) b.style.display = 'none'; }
+  document.getElementById('btnSelScale').addEventListener('click', startScaleCmd);
+  document.getElementById('btnSelCadCopy').addEventListener('click', openCadCopyModal);
+  document.getElementById('btnCadCopyClose').addEventListener('click', closeCadCopyModal);
+  document.getElementById('cadCopyBackdrop').addEventListener('click', e=>{ if(e.target.id === 'cadCopyBackdrop') closeCadCopyModal(); });
+  document.querySelectorAll('#cadCopyBackdrop [data-cadcopy]').forEach(b=> b.addEventListener('click', ()=>{
+    const k = b.dataset.cadcopy;
+    if(k === 'cmd') copySelectionAsCadCommands();
+    else if(k === 'scr') saveSelectionScript();
+    else if(k === 'dxf') saveSelectionDxf();
+  }));
+  document.getElementById('btnCadCopyImport').addEventListener('click', ()=>{
+    const d = getActiveDrawing();
+    if(!d){ showToast('먼저 도면을 추가해주세요.'); return; }
+    if(!d.cad){ showToast('먼저 이 도면의 캐드 기준점을 맞추세요(「기준점 맞추기」) — DXF 로 만든 도면은 자동으로 맞춰져 있습니다.'); return; }
+    closeCadCopyModal();
+    document.getElementById('cadOverlayInput').click();
+  });
+  document.getElementById('btnCadSelCopyMenu').addEventListener('click', ()=>{ closeExportModal(); openCadCopyModal(); });
 
   // ---------- 단추 ----------
   document.getElementById('btnCadRefPick').addEventListener('click', startCadPick);
@@ -20296,6 +20737,10 @@
   // 다른 현장조사 앱의 __exDbg·__tiltDbg 와 같은 구실을 한다.
   window.__markerDbg = {
     // 2026-12-03 캐드(DXF) 주고받기 (tests/test-1203.mjs)
+    // 2026-12-04 축척·캐드로 복사 (tests/test-1204.mjs)
+    t1204: { startScaleCmd, cancelScaleCmd, applyScaleCmd, parseScaleFactor, selectionCenterPct, copySelectionAsCadCommands, buildSelectionCad,
+      saveSelectionDxf, saveSelectionScript, openCadCopyModal, closeCadCopyModal, isCadCopyOpen, updateSelActBar,
+      get scaleCmd(){ return scaleCmd; }, get lastCadCommandText(){ return lastCadCommandText; } },
     t1203: { exportDxf, cadSimFor, sanitizeCadRef, startCadPick, cancelCadPick, cadPickPointerDown, openCadRefModal, saveCadRef, clearCadRef,
       updateCadRefResult, openCadImport, closeCadImport, runCadImport, drawCadPreview, renderCadStatus, rotateDrawing, performCropApply, undo, redo,
       copyActiveDrawing, pasteDrawingAs, composeDrawingImage, snapshotDrawing, addDrawingFiles, markerRadiusNatural, leaderGeomFor, cropDrawingTo, pushImageUndo, isCadImportOpen, isCadRefOpen,

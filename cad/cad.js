@@ -943,6 +943,77 @@
     toBytes(){ return encodeCp949(this.toString()); }
   }
 
-  window.Cad = { encodeCp949, parseDxf, renderPrims, primsBBox, makeSim, simFromAB, DxfWriter, aciToHex, hexToAci, readableOnWhite,
+  // ---------- 오토캐드 명령어 글 (2026-12-04) ----------
+  // DxfWriter 와 같은 함수 이름(layer·line·poly·circle·disk·solid·text)을 받아, 오토캐드 명령줄에 붙여넣거나
+  // SCRIPT(.scr) 로 돌리면 그대로 그려지는 명령어 줄들을 만든다. 한 줄 = Enter 한 번.
+  //   · 점은 모두 "_non *X,Y" — 객체 스냅을 끄고(_non) 표준 좌표계 절대값(*)으로. 동적 입력·UCS 가 켜져 있어도 제자리.
+  //   · PLINE 은 처음에 폭 0 을 적는다(앞서 쓴 폴리선 폭이 남아 있으면 굵게 그려지므로).
+  //   · 층 이름의 빈칸은 명령줄에서 Enter 로 읽히므로 _ 로 바꾼다.
+  //   · 전체를 UNDO 묶음으로 싸서, 캐드에서 U 한 번이면 통째로 되돌아간다.
+  class ScriptWriter {
+    constructor(){ this.lines = []; this.layers = new Map(); this.cur = null; this.col = null; this.n = 0; this.styled = false; }
+    _l(...xs){ xs.forEach(x=> String(x).split('\n').forEach(t=> this.lines.push(t))); }
+    _p(p){ return '_non\n*' + fmt(p[0]) + ',' + fmt(p[1]); }
+    layer(name, aci){
+      const n = cleanName(name).replace(/\s+/g, '_');
+      if(!this.layers.has(n)) this.layers.set(n, aci || 7);
+      return n;
+    }
+    _use(layer, aci){
+      if(this.cur !== layer){
+        const c = this.layers.get(layer) || 7;
+        this._l('_.-LAYER', '_M', layer, '_C', c, '', '');
+        this.cur = layer;
+      }
+      const want = aci ? String(aci) : 'BYLAYER';
+      if(this.col !== want){ this._l('CECOLOR', want); this.col = want; }
+      this.n++;
+    }
+    line(layer, a, b, aci){ this._use(layer, aci); this._l('_.LINE', this._p(a), this._p(b), ''); }
+    poly(layer, pts, closed, aci, opts){
+      if(!pts || pts.length < 2) return;
+      if(pts.length === 2 && !closed){ this.line(layer, pts[0], pts[1], aci); return; }
+      this._use(layer, aci);
+      this._l('_.PLINE', this._p(pts[0]), '_W', 0, 0);
+      for(let i=1; i<pts.length; i++) this._l(this._p(pts[i]));
+      this._l(closed ? '_C' : '');
+    }
+    circle(layer, c, r, aci){ this._use(layer, aci); this._l('_.CIRCLE', this._p(c), fmt(r)); }
+    disk(layer, c, r, aci){ this._use(layer, aci); this._l('_.DONUT', 0, fmt(r*2), this._p(c), ''); }
+    solid(layer, pts, aci){
+      this._use(layer, aci);
+      const p = pts.length === 3 ? [pts[0], pts[1], pts[2]] : [pts[0], pts[1], pts[3], pts[2]];
+      this._l('_.SOLID'); p.forEach(q=> this._l(this._p(q)));
+      if(p.length === 3) this._l('');
+      this._l('');
+    }
+    text(layer, p, h, str, rotDeg, aci, ha, va){
+      const s = escText(str).trim(); if(!s) return;
+      if(!this.styled){
+        // 한글이 ??? 로 나오지 않게 맑은 고딕 글꼴의 글자 유형을 만들어 쓴다(높이 0 = 쓸 때마다 묻기)
+        this._l('_.-STYLE', 'KOREAN', 'malgun.ttf', 0, 1, 0, '_N', '_N');
+        this.styled = true;
+      }
+      this._use(layer, aci);
+      const H = ['L', 'C', 'R'][ha || 0] || 'L', V = ['', 'B', 'M', 'T'][va || 0];
+      let rd = ((Number(rotDeg) || 0) % 360 + 360) % 360;
+      if(rd < 1e-6 || rd > 360 - 1e-6) rd = 0;
+      this._l('_.TEXT');
+      if(V || H !== 'L') this._l('_J', V ? '_' + V + H : '_' + H);
+      this._l(this._p(p), fmt(h), fmt(rd), s, '');
+    }
+    get count(){ return this.n; }
+    toString(){
+      if(!this.lines.length) return '';
+      const head = ['_.UNDO', '_BE'];
+      const tail = ['CECOLOR', 'BYLAYER', '_.UNDO', '_E'];
+      // 명령 이름 앞 "_." = 영문·한글판 어디서나 원래 명령(재정의된 명령 말고)
+      return head.concat(this.lines, tail).join('\r\n') + '\r\n';
+    }
+    // .scr 파일로 받을 바이트 — 한국어 윈도우의 캐드는 스크립트를 ANSI(CP949) 로 읽는다
+    toBytes(){ return encodeCp949(this.toString()); }
+  }
+
+  window.Cad = { encodeCp949, parseDxf, renderPrims, primsBBox, makeSim, simFromAB, DxfWriter, ScriptWriter, aciToHex, hexToAci, readableOnWhite,
     decodeEscapes, mtextPlain, escText, cleanName, TEXT_EM_PER_H, CAD_FONT, arcPts, bulgePts };
 })();
