@@ -2027,6 +2027,7 @@
               <button id="btnCropMode" class="tool settings-menu-item" title="도면 이미지의 일부만 남기고 잘라냅니다 (단축키 Shift+C)"><svg class="icon"><use href="#i-crop"/></svg> 자르기 (Shift+C)</button>
               <button id="btnRotateCCW" class="tool settings-menu-item" title="도면 이미지를 왼쪽으로 90° 회전 (단축키 Shift+L)"><svg class="icon"><use href="#i-rotate-ccw"/></svg> 좌회전 (Shift+L)</button>
               <button id="btnRotateCW" class="tool settings-menu-item" title="도면 이미지를 오른쪽으로 90° 회전 (단축키 Shift+R)"><svg class="icon"><use href="#i-rotate-cw"/></svg> 우회전 (Shift+R)</button>
+              <button id="btnZoneMenu" class="tool settings-menu-item" title="한 장에 여러 층 평면이 있을 때 — 층마다 네모 구역을 그려 두면 그 안의 마킹은 그 층이 되고 번호가 층마다 1부터 매겨집니다">▦ 층 구역 나누기</button>
               <button id="btnCadRefMenu" class="tool settings-menu-item" title="도면 위의 두 점을 캐드 좌표와 맞춥니다 — 그러면 마킹·그린 선을 DXF 로 저장했을 때 원래 캐드 도면의 제자리에 놓입니다"><svg class="icon"><use href="#i-guide"/></svg> 캐드 기준점 맞추기</button>
               <button id="btnCoordGuide" class="tool settings-menu-item" title="10% 간격 점선 그리드와 커서 위치의 정확한 % 좌표를 보여줍니다. CSV에 좌표를 직접 입력할 때 참고하세요 (단축키 q)"><svg class="icon"><use href="#i-guide"/></svg> 좌표안내 (Q)</button>
               <label class="tool-slider" style="padding:4px 2px;" title="마커 아이콘(번호·기호)의 크기입니다. 화살표 끝(실제 결함 위치)을 고정한 채 커지고 작아지므로, 크기를 바꿔도 가리키는 지점은 움직이지 않습니다.">아이콘 크기
@@ -2646,6 +2647,13 @@
       <button type="button" data-paste="new"><b>새 도면으로</b><span>복사한 도면을 통째로 한 장 더 만듭니다(마킹 포함)</span></button>
     </div>
   </div>
+</div>
+<!-- 층 구역 고치기 (2026-12-15) -->
+<div id="zoneEditBar" class="paste-place-bar" style="display:none;">
+  <span id="zoneEditText"></span>
+  <button type="button" class="tool" id="btnZoneFloor" style="display:none;">층 바꾸기</button>
+  <button type="button" class="tool" id="btnZoneDel" style="display:none;">구역 지우기</button>
+  <button type="button" class="tool" id="btnZoneDone">완료</button>
 </div>
 <!-- 캐드 기준점 찍기 (2026-12-03) -->
 <div id="cadPickBar" class="paste-place-bar" style="display:none;">
@@ -4091,8 +4099,8 @@
   // 배포할 때 아래 두 값을 손으로 갱신한다. APP_BUILD 는 service-worker.js 의 CACHE_VERSION 과
   // 같아야 한다(tests/test-1123d.mjs 가 대조). 「설정」 맨 아래와 결함 목록 아래에 보여, 폰에 새 버전이
   // 떴는지 사용자가 바로 확인할 수 있다(2026-11-23 — 예전 표기 "Ver 2.5 (2026-10-19)" 는 갱신이 멈춰 있었다).
-  const APP_BUILD = 'sc35';
-  const APP_BUILD_DATE = '2026-12-04';
+  const APP_BUILD = 'sc36';
+  const APP_BUILD_DATE = '2026-12-15';
   // "미저장 변경사항이 있는가"를 매번 전체 스냅샷을 JSON.stringify해서 비교하면(특히 사진·도면
   // 이미지가 많을 때) beforeunload/자동저장 틱마다 무거운 직렬화가 반복된다. 대신 마커·도면·프로젝트
   // 정보를 실제로 바꾸는 지점에서 markDirty()/markImagesDirty()를 호출해 플래그만 세우고, 파일
@@ -4187,9 +4195,11 @@
   // 바뀌었는지)는 계속 돌려주지만, 사용자 요청으로 "번호 재정렬됨" 토스트 자체는 더 이상 띄우지
   // 않는다(opts.silent는 이제 아무 효과가 없지만, 호출부를 일일이 바꿀 필요가 없도록 그대로 둠).
   function markerNumbering(m){ const type = getType(m.typeKey); return (type && type.numbering) || { mode:'global' }; }
-  function numberingGroupKey(m){
+  function numberingGroupKey(m, d){
     const n = markerNumbering(m);
-    return n.mode === 'independent' ? ('i:' + (n.group || m.typeKey)) : 'global';
+    const base = n.mode === 'independent' ? ('i:' + (n.group || m.typeKey)) : 'global';
+    // 층 구역이 있는 도면은 층마다 따로 센다(2026-12-15) — 한 장에 여러 층 평면이 들어 있어도 층마다 1부터
+    return (d && Array.isArray(d.zones) && d.zones.length) ? base + '|' + zoneGroupOf(d, m) : base;
   }
   function renumberDrawingMarkers(d, opts){
     opts = opts || {};
@@ -4200,20 +4210,17 @@
     // 번호가 간섭하지 않는다. 전역 채번(기본값, 기존 방식)인 계열은 그대로 idx+1을 쓴다.
     // 전역 채번은 "전역 채번 마커끼리" 센다 — 예전에는 idx+1(모든 마커 순서)이라, 외관조사 결함 사이에
     // 따로 세는 현황사진 마커가 끼면 결함 번호가 건너뛰었다. 전역 채번만 있는 도면에서는 예전과 같다.
-    const seriesCounters = new Map(); // 묶음(numbering.group 또는 typeKey) -> 다음에 매길 번호
-    let globalSeq = 0;
+    // 층 구역(d.zones)이 있으면 : 구역 안 마킹의 층 칸을 구역 층으로 맞추고, 목록·엑셀이 층별로 묶이도록
+    // 배열을 층 순서로 줄 세운 뒤(같은 층 안에서는 원래 순서 그대로) 층마다 1부터 센다.
+    if(Array.isArray(d.zones) && d.zones.length) sortMarkersByZone(d);
+    const seriesCounters = new Map(); // 묶음(numbering.group 또는 typeKey, 층 구역) -> 다음에 매길 번호
     d.markers.forEach((m, idx)=>{
       const numbering = markerNumbering(m);
-      let newSeq;
-      if(numbering.mode === 'independent'){
-        const start = numbering.start || 1;
-        const gk = numberingGroupKey(m);
-        const next = seriesCounters.has(gk) ? seriesCounters.get(gk) : start;
-        newSeq = next;
-        seriesCounters.set(gk, next+1);
-      } else {
-        newSeq = ++globalSeq;
-      }
+      const start = numbering.mode === 'independent' ? (numbering.start || 1) : 1;
+      const gk = numberingGroupKey(m, d);
+      const next = seriesCounters.has(gk) ? seriesCounters.get(gk) : start;
+      const newSeq = next;
+      seriesCounters.set(gk, next+1);
       if(typeof m.seq === 'number' && m.seq !== newSeq) changes.push({from:m.seq, to:newSeq});
       m.seq = newSeq;
     });
@@ -4222,6 +4229,102 @@
   // 도면 전환 없이도 모든 도면의 번호가 맞아야 하는 내보내기(CSV/XLSX/PNG/PDF/사진ZIP)와
   // 프로젝트 불러오기 직후에 쓴다 — 항상 opts.silent:true로 호출해 재정렬 토스트가 뜨지 않게 한다.
   function renumberAllDrawings(opts){ drawings.forEach(d=> renumberDrawingMarkers(d, opts)); }
+
+  // ---------- 층 구역 (2026-12-15) ----------
+  // 사용자 요청 : 한 페이지(도면 한 장)에 여러 층 평면이 들어가면 번호가 층마다 1부터여야 한다.
+  // 도면 위에 층마다 네모 구역을 그려 두면, 그 안에 찍은 마킹은 그 층이 되고 번호도 층마다 1부터 센다.
+  // d.zones = [{ id, floor, x, y, w, h }] — 도면 그림 대비 %(마킹·그린 선과 같은 기준). 화면에만 보이고
+  // 저장 그림(PNG·PDF)에는 나오지 않는다. 자르기·회전·합치기·실행취소·저장을 그림과 함께 따라간다.
+  function newZoneId(){ return 'z'+Math.random().toString(36).slice(2,9)+Date.now().toString(36); }
+  function sanitizeZones(raw){
+    if(!Array.isArray(raw)) return [];
+    const out = [];
+    raw.forEach(z=>{
+      if(!z || typeof z !== 'object') return;
+      const x = Number(z.x), y = Number(z.y), w = Number(z.w), h = Number(z.h);
+      if(![x, y, w, h].every(Number.isFinite)) return;
+      const x0 = clamp(Math.min(x, x+w), 0, 100), x1 = clamp(Math.max(x, x+w), 0, 100);
+      const y0 = clamp(Math.min(y, y+h), 0, 100), y1 = clamp(Math.max(y, y+h), 0, 100);
+      if(x1-x0 < 0.5 || y1-y0 < 0.5) return;   // 자르기로 밖에 나간 구역은 버린다
+      out.push({ id: (typeof z.id === 'string' && z.id) ? z.id.slice(0, 40) : newZoneId(),
+        floor: typeof z.floor === 'string' ? z.floor.trim().slice(0, 40) : '', x:x0, y:y0, w:x1-x0, h:y1-y0 });
+    });
+    return out.slice(0, 60);
+  }
+  function cloneZones(zs){ return Array.isArray(zs) ? zs.map(z=> Object.assign({}, z)) : []; }
+  // fn : 도면 % 점 → 새 도면 % 점. 네 모서리를 옮겨 감싸는 네모로(90° 회전도 정확히 맞는다)
+  function remapZones(zs, fn){
+    return sanitizeZones((zs || []).map(z=>{
+      const c = [fn({ x:z.x, y:z.y }), fn({ x:z.x+z.w, y:z.y }), fn({ x:z.x, y:z.y+z.h }), fn({ x:z.x+z.w, y:z.y+z.h })];
+      const xs = c.map(q=> q.x), ys = c.map(q=> q.y);
+      const x0 = Math.min(...xs), y0 = Math.min(...ys);
+      return { id:z.id, floor:z.floor, x:x0, y:y0, w:Math.max(...xs)-x0, h:Math.max(...ys)-y0 };
+    }));
+  }
+  function zoneContains(z, q){ return q.x >= z.x && q.x <= z.x+z.w && q.y >= z.y && q.y <= z.y+z.h; }
+  // 겹친 구역이면 작은 쪽(안쪽)이 이긴다
+  function zoneAtPct(d, q){
+    let best = null;
+    ((d && d.zones) || []).forEach(z=>{ if(zoneContains(z, q) && (!best || z.w*z.h < best.w*best.h)) best = z; });
+    return best;
+  }
+  // 마킹이 가리키는 자리(화살표 끝 = 실제 결함 자리, 범위는 가운데)로 구역을 정한다. 끝이 구역 밖이면 번호 자리로.
+  function zoneOfMarker(d, m){
+    if(!d || !Array.isArray(d.zones) || !d.zones.length || !m) return null;
+    const ty = getType(m.typeKey) || {};
+    let q = { x:m.xPct, y:m.yPct };
+    if(ty.endStyle === 'rect') q = { x:(m.rectXPct||0)+(m.rectWPct||0)/2, y:(m.rectYPct||0)+(m.rectHPct||0)/2 };
+    else if((ty.endStyle === 'arrow' || ty.endStyle === 'dot') && d.naturalW > 0 && d.naturalH > 0){
+      const t = badgeToTipPct(d, m); q = { x:t.xPct, y:t.yPct };
+    }
+    return zoneAtPct(d, q) || zoneAtPct(d, { x:m.xPct, y:m.yPct });
+  }
+  // 번호 묶음 : 같은 층 이름의 구역끼리는 한 줄로 센다(구역을 둘로 나눠 그려도 같은 층이면 이어서)
+  function zoneGroupOf(d, m){
+    const z = zoneOfMarker(d, m);
+    return z ? (z.floor ? 'f:' + z.floor : 'z:' + z.id) : 'out';
+  }
+  function zoneGroupOrder(d){
+    const zs = (d.zones || []).map((z, i)=> ({ g: z.floor ? 'f:' + z.floor : 'z:' + z.id, v: z.floor ? floorSortValue(z.floor) : 2e6, i }));
+    zs.sort((a, b)=> (a.v - b.v) || (a.i - b.i));
+    const map = new Map();
+    zs.forEach(o=>{ if(!map.has(o.g)) map.set(o.g, map.size); });
+    map.set('out', map.size);   // 구역 밖 마킹은 맨 뒤
+    return map;
+  }
+  function dropFloorInk(m, fk){
+    if(m.ink && m.ink[fk]){ const ink = Object.assign({}, m.ink); delete ink[fk]; if(Object.keys(ink).length) m.ink = ink; else delete m.ink; }
+  }
+  // 구역 안 마킹의 층 칸 = 구역 층. 비었거나, 구역·도면 층 이름 중 하나가 들어 있으면 바꾼다 —
+  // 그 밖의 층을 따로 적은 결함(계단실 등)은 건드리지 않는다(setDrawingFloor 와 같은 규칙).
+  function syncZoneFloors(d){
+    if(!d || !Array.isArray(d.zones) || !d.zones.length) return 0;
+    const known = new Set(d.zones.map(z=> z.floor).filter(Boolean));
+    if(d.floor) known.add(d.floor);
+    let n = 0;
+    d.markers.forEach(m=>{
+      const fk = locKeysOf(m).floor; if(!fk) return;
+      const z = zoneOfMarker(d, m); if(!z || !z.floor) return;
+      const cur = String(m[fk]||'').trim();
+      if(cur === z.floor || (cur && !known.has(cur))) return;
+      m[fk] = z.floor; dropFloorInk(m, fk); n++;
+    });
+    return n;
+  }
+  function sortMarkersByZone(d){
+    syncZoneFloors(d);
+    const order = zoneGroupOrder(d);
+    const rank = new Map(), grp = new Map();
+    d.markers.forEach((m, i)=>{ rank.set(m, i); grp.set(m, order.get(zoneGroupOf(d, m))); });
+    const sorted = d.markers.slice().sort((a, b)=> (grp.get(a) - grp.get(b)) || (rank.get(a) - rank.get(b)));
+    // 배열 객체는 그대로 두고 안만 바꾼다(다른 곳이 d.markers 를 들고 있어도 어긋나지 않게)
+    if(sorted.some((m, i)=> m !== d.markers[i])) d.markers.splice(0, d.markers.length, ...sorted);
+  }
+  function zoneFloorsLabel(d){
+    const fl = Array.from(new Set((d.zones || []).map(z=> z.floor).filter(Boolean)));
+    fl.sort((a, b)=> floorSortValue(a) - floorSortValue(b));
+    return fl.join('·');
+  }
 
   // ---------- 인앱 토스트 (alert() 대체) ----------
   // iOS PWA(홈 화면에 추가해 standalone으로 실행)에서는 네이티브 alert()가 제대로 뜨지 않거나
@@ -5180,7 +5283,7 @@
       el.className = 'drawing-tab' + (d.id===activeDrawingId ? ' active':'');
       el.dataset.id = d.id;
       el.innerHTML = `<span class="dt-grip" data-act="grip" title="끌어서 도면 순서 바꾸기">⋮⋮</span><span class="name">${escapeHTML(d.name)}</span>
-        <button type="button" class="dt-floor${d.floor ? ' set' : ''}" data-act="floor" title="이 도면의 층수 — 정해 두면 이 도면에 찍는 결함에 자동으로 들어갑니다">${escapeHTML(d.floor || '층 미정')}</button>
+        <button type="button" class="dt-floor${(d.floor || zoneFloorsLabel(d)) ? ' set' : ''}" data-act="floor" title="${(d.zones||[]).length ? '층 구역이 있는 도면 — 누르면 층 구역을 고칩니다(구역마다 번호가 1부터)' : '이 도면의 층수 — 정해 두면 이 도면에 찍는 결함에 자동으로 들어갑니다'}">${escapeHTML(zoneFloorsLabel(d) || d.floor || '층 미정')}</button>
         <button class="icon-btn" data-act="rename" title="이름 변경"><svg class="icon"><use href="#i-edit"/></svg></button>
         <button class="icon-btn" data-act="del" title="삭제"><svg class="icon"><use href="#i-close"/></svg></button>`;
       el.addEventListener('click', (e)=>{
@@ -5191,6 +5294,7 @@
         if(act==='grip'){ e.stopPropagation(); return; }
         if(act==='floor'){
           e.stopPropagation();
+          if((d.zones||[]).length){ if(d.id !== activeDrawingId) setActiveDrawing(d.id); startZoneEdit(); return; }
           if(!locTax()){
             const v = prompt('이 도면의 층수 (비우면 정하지 않음)', d.floor || floorFromDrawingName(d.name));
             if(v !== null) setDrawingFloor(d, formatFloorValue(v));
@@ -5275,6 +5379,7 @@
     if(typeof pastePlace !== 'undefined' && pastePlace){ pastePlace = null; const pb = document.getElementById('pastePlaceBar'); if(pb) pb.style.display = 'none'; }
     if(typeof cadPick !== 'undefined' && cadPick){ cadPick = null; const cb = document.getElementById('cadPickBar'); if(cb) cb.style.display = 'none'; }
     if(typeof scaleCmd !== 'undefined' && scaleCmd) cancelScaleCmd();   // 미리보기로 바뀐 것을 되돌리고 넘어간다
+    if(typeof zoneEdit !== 'undefined' && zoneEdit) cancelZoneEdit();
     activeDrawingId = id;
     selectedIds = new Set();
     clearSketchSelection(); // 고른 획 id는 그 도면 안에서만 뜻이 있다
@@ -7984,6 +8089,7 @@
     const ctx = markerCanvas.getContext('2d');
     ctx.clearRect(0,0,w,h);
     const r = markerRadiusFor(d, w, h);
+    drawZonesOverlay(ctx, d, w, h);   // 층 구역 — 마킹 아래에, 화면에만
     d.markers.forEach((m,idx)=>{
       drawMarkerDispatch(ctx, d, m, formatMarkerLabel(m, idx, d), w, h, r, selectedIds.has(m.id));
     });
@@ -8630,7 +8736,7 @@
     // 스케치(그린 선)도 마커와 같은 항목에 함께 싣는다 — 별도 타입/별도 스택을 만들면 마커 작업과
     // 그리기 작업이 번갈아 일어날 때 되돌아가는 순서가 어긋난다. 하나의 스택에 시간순으로 쌓는
     // 이 파일의 기존 방침(도면 이미지 편집도 같은 스택에 넣는다)을 그대로 따른다.
-    undoStack.push({type:'markers', drawingId:d.id, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch)});
+    undoStack.push({type:'markers', drawingId:d.id, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), zones: cloneZones(d.zones)});
     if(undoStack.length>60) undoStack.shift();
     redoStack = []; // 새 작업이 일어나면 그 이전의 "다시하기" 기록은 더 이상 의미가 없으므로 비운다
   }
@@ -8642,7 +8748,7 @@
     // 「마킹 전체 복사」는 그린 선도 함께 옮길 수 있으므로 스케치까지 같은 항목에 싣는다 —
     // 안 그러면 실행취소가 마커만 되돌리고 복제된 선은 남아버린다.
     // 도면 층수(d.floor)도 함께 — 「도면 층 바꾸기」를 되돌리면 탭 표시도 돌아와야 한다(2026-11-30)
-    undoStack.push({ type:'multiMarkers', entries: targetDrawings.map(d=>({ drawingId:d.id, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), floor: d.floor||'' })) });
+    undoStack.push({ type:'multiMarkers', entries: targetDrawings.map(d=>({ drawingId:d.id, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), zones: cloneZones(d.zones), floor: d.floor||'' })) });
     if(undoStack.length>60) undoStack.shift();
     redoStack = [];
   }
@@ -8661,7 +8767,7 @@
       markers: cloneMarkersForUndo(d.markers),
       // 자르기·회전은 스케치 좌표까지 다시 계산하므로(remapSketchForCrop/Rotate), 되돌릴 때
       // 이미지만 돌아오고 그려둔 선은 옮겨진 채로 남지 않도록 여기에도 함께 담는다.
-      sketch: cloneSketchForUndo(d.sketch),
+      sketch: cloneSketchForUndo(d.sketch), zones: cloneZones(d.zones),
       cad: cloneCadRef(d.cad),   // 캐드 기준점도 그림과 함께 옮겨지므로(2026-12-03)
     });
     if(undoStack.length>60) undoStack.shift();
@@ -8677,7 +8783,7 @@
     undoStack.push({ type:'multiImage', entries: targetDrawings.map(d=>({
       drawingId: d.id, imgSrc: d.imgSrc, naturalW: d.naturalW, naturalH: d.naturalH,
       baseW: d.baseW, baseH: d.baseH,
-      markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), cad: cloneCadRef(d.cad),
+      markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), zones: cloneZones(d.zones), cad: cloneCadRef(d.cad),
     })) });
     if(undoStack.length>60) undoStack.shift();
     trimImageEntries(undoStack);
@@ -8698,7 +8804,7 @@
       const d2 = drawings.find(x=>x.id===en.drawingId); if(!d2) return;
       opposite.push({ drawingId:d2.id, imgSrc:d2.imgSrc, naturalW:d2.naturalW, naturalH:d2.naturalH,
         baseW:d2.baseW, baseH:d2.baseH,
-        markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch), cad: cloneCadRef(d2.cad) });
+        markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch), zones: cloneZones(d2.zones), cad: cloneCadRef(d2.cad) });
       pending++;
       const img = new Image();
       img.onload = img.onerror = ()=>{
@@ -8707,6 +8813,7 @@
         d2.baseW = en.baseW; d2.baseH = en.baseH;
         d2.markers = en.markers;
         if(en.sketch) d2.sketch = en.sketch;
+        if('zones' in en) d2.zones = cloneZones(en.zones);
         if('cad' in en) d2.cad = cloneCadRef(en.cad);
         pending--;
         finish();
@@ -8773,9 +8880,10 @@
       const redoEntries = [];
       last.entries.forEach(en=>{
         const d2 = drawings.find(x=>x.id===en.drawingId); if(!d2) return;
-        redoEntries.push({ drawingId:d2.id, markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch), floor: d2.floor||'' });
+        redoEntries.push({ drawingId:d2.id, markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch), zones: cloneZones(d2.zones), floor: d2.floor||'' });
         d2.markers = en.markers;
         if(en.sketch) d2.sketch = en.sketch;
+        if('zones' in en) d2.zones = cloneZones(en.zones);
         if(typeof en.floor === 'string') d2.floor = en.floor;
       });
       if(redoEntries.length>0){
@@ -8791,7 +8899,7 @@
     const d = drawings.find(x=>x.id===last.drawingId); if(!d){ undo(); return; }
     if(last.type==='image'){
       redoStack.push({ type:'image', drawingId:d.id, imgSrc:d.imgSrc, naturalW:d.naturalW, naturalH:d.naturalH,
-        baseW:d.baseW, baseH:d.baseH, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), cad: cloneCadRef(d.cad) });
+        baseW:d.baseW, baseH:d.baseH, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), zones: cloneZones(d.zones), cad: cloneCadRef(d.cad) });
       trimImageEntries(redoStack);
       if(redoStack.length>60) redoStack.shift();
       const img = new Image();
@@ -8801,16 +8909,18 @@
         d.baseW = last.baseW; d.baseH = last.baseH;
         d.markers = last.markers;
         if(last.sketch) d.sketch = last.sketch;
+        if('zones' in last) d.zones = cloneZones(last.zones);
         if('cad' in last) d.cad = cloneCadRef(last.cad);
         markImagesDirty();
         if(d.id===activeDrawingId){ selectedIds = new Set(); renderCanvas(); renderTable(); }
       };
       img.src = last.imgSrc;
     } else {
-      redoStack.push({type:'markers', drawingId:d.id, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch)});
+      redoStack.push({type:'markers', drawingId:d.id, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), zones: cloneZones(d.zones)});
       if(redoStack.length>60) redoStack.shift();
       d.markers = last.markers;
       if(last.sketch) d.sketch = last.sketch;
+        if('zones' in last) d.zones = cloneZones(last.zones);
       if(d.id===activeDrawingId){ renderCanvas(); renderTable(); }
     }
   }
@@ -8840,9 +8950,10 @@
       const undoEntries = [];
       next.entries.forEach(en=>{
         const d2 = drawings.find(x=>x.id===en.drawingId); if(!d2) return;
-        undoEntries.push({ drawingId:d2.id, markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch), floor: d2.floor||'' });
+        undoEntries.push({ drawingId:d2.id, markers: cloneMarkersForUndo(d2.markers), sketch: cloneSketchForUndo(d2.sketch), zones: cloneZones(d2.zones), floor: d2.floor||'' });
         d2.markers = en.markers;
         if(en.sketch) d2.sketch = en.sketch;
+        if('zones' in en) d2.zones = cloneZones(en.zones);
         if(typeof en.floor === 'string') d2.floor = en.floor;
       });
       if(undoEntries.length>0){
@@ -8857,7 +8968,7 @@
     const d = drawings.find(x=>x.id===next.drawingId); if(!d){ redo(); return; }
     if(next.type==='image'){
       undoStack.push({ type:'image', drawingId:d.id, imgSrc:d.imgSrc, naturalW:d.naturalW, naturalH:d.naturalH,
-        baseW:d.baseW, baseH:d.baseH, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), cad: cloneCadRef(d.cad) });
+        baseW:d.baseW, baseH:d.baseH, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), zones: cloneZones(d.zones), cad: cloneCadRef(d.cad) });
       trimImageEntries(undoStack);
       if(undoStack.length>60) undoStack.shift();
       const img = new Image();
@@ -8867,16 +8978,18 @@
         d.baseW = next.baseW; d.baseH = next.baseH;
         d.markers = next.markers;
         if(next.sketch) d.sketch = next.sketch;
+        if('zones' in next) d.zones = cloneZones(next.zones);
         if('cad' in next) d.cad = cloneCadRef(next.cad);
         markImagesDirty();
         if(d.id===activeDrawingId){ selectedIds = new Set(); renderCanvas(); renderTable(); }
       };
       img.src = next.imgSrc;
     } else {
-      undoStack.push({type:'markers', drawingId:d.id, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch)});
+      undoStack.push({type:'markers', drawingId:d.id, markers: cloneMarkersForUndo(d.markers), sketch: cloneSketchForUndo(d.sketch), zones: cloneZones(d.zones)});
       if(undoStack.length>60) undoStack.shift();
       d.markers = next.markers;
       if(next.sketch) d.sketch = next.sketch;
+        if('zones' in next) d.zones = cloneZones(next.zones);
       if(d.id===activeDrawingId){ renderCanvas(); renderTable(); }
     }
   }
@@ -10974,6 +11087,9 @@
       m[fk] = d.floor;
       if(m.ink && m.ink[fk]){ const ink = Object.assign({}, m.ink); delete ink[fk]; if(Object.keys(ink).length) m.ink = ink; else delete m.ink; }
     }
+    // 층 구역 안에 찍었으면 그 구역 층(도면 층보다 앞선다, 2026-12-15)
+    const z = (d && fk) ? zoneOfMarker(d, m) : null;
+    if(z && z.floor){ m[fk] = z.floor; dropFloorInk(m, fk); }
   }
   // ---------- 도면마다 층수 ----------
   // 도면 이름에서 층을 짐작한다(「지상3층 평면도」「B1 평면」「3F」「옥탑」) — 제안일 뿐, 고르는 것은 사람이 한다.
@@ -11624,8 +11740,8 @@
         const curIdx = dd.markers.findIndex(x=>x.id===m.id);
         if(isNaN(n) || curIdx<0){ e.target.value = m.seq||idx+1; return; }
         // 번호는 같은 묶음(결함끼리 / 현황사진끼리 / SH끼리…) 안의 순서다 — 그 묶음의 n번째 자리로 옮긴다.
-        const gk = numberingGroupKey(m);
-        const peers = dd.markers.filter(x=> numberingGroupKey(x) === gk);
+        const gk = numberingGroupKey(m, dd);
+        const peers = dd.markers.filter(x=> numberingGroupKey(x, dd) === gk);
         const start = markerNumbering(m).mode === 'independent' ? (markerNumbering(m).start || 1) : 1;
         const pos = clamp(n - start, 0, peers.length - 1);
         const curPos = peers.indexOf(m);
@@ -13058,6 +13174,7 @@
         // d.naturalW/H를 갱신하기 "전에" 호출해야 한다 — 옛 크기를 기준으로 환산해야 하기 때문.
         d.sketch = remapSketchForCrop(d, nx, ny, nw, nh);
         d.cad = remapCadRef(d.cad, p=> ({ x: (p.x/100*d.naturalW - nx)/nw*100, y: (p.y/100*d.naturalH - ny)/nh*100 }));
+        d.zones = remapZones(d.zones, p=> ({ x: (p.x/100*d.naturalW - nx)/nw*100, y: (p.y/100*d.naturalH - ny)/nh*100 }));
         d.imgSrc = newSrc; d.imgEl = newImg; d.naturalW = nw; d.naturalH = nh;
         const fit = fitBaseSize(nw, nh);
         d.baseW = fit.baseW; d.baseH = fit.baseH;
@@ -13241,6 +13358,8 @@
       });
       nd.sketch = remapSketchForCrop(d, nx, ny, nw, nh).map(s=> Object.assign({}, s, { id: newSketchId() }));
       nd.cad = remapCadRef(d.cad, p=> ({ x: (p.x/100*d.naturalW - nx)/nw*100, y: (p.y/100*d.naturalH - ny)/nh*100 }));
+      nd.zones = remapZones(d.zones, p=> ({ x: (p.x/100*d.naturalW - nx)/nw*100, y: (p.y/100*d.naturalH - ny)/nh*100 })).map(z=> Object.assign(z, { id: newZoneId() }));
+      if(nd.zones.length === 1 && nd.zones[0].floor){ nd.floor = nd.zones[0].floor; nd.zones = []; }   // 한 층만 남으면 도면 층으로
       drawings.push(nd);
       pushAddDrawingUndo(nd);
       renumberDrawingMarkers(nd, {silent:true});
@@ -13311,6 +13430,7 @@
       // 마커와 완전히 같은 rotPt를 넘겨 그려둔 선도 함께 돌린다(두 벌로 나누면 언젠가 어긋난다).
       d.sketch = remapSketchForRotate(d.sketch, deltaDeg, rotPt);
       d.cad = remapCadRef(d.cad, p=>{ const r = rotPt(p.x/100, p.y/100); return { x: r.x*100, y: r.y*100 }; });
+      d.zones = remapZones(d.zones, p=>{ const r = rotPt(p.x/100, p.y/100); return { x: r.x*100, y: r.y*100 }; });
       d.imgSrc = newSrc; d.imgEl = newImg; d.naturalW = nw; d.naturalH = nh;
       const fit = fitBaseSize(nw, nh);
       d.baseW = fit.baseW; d.baseH = fit.baseH;
@@ -16257,6 +16377,7 @@
         nd.presetName = dd.presetName || nd.presetName; // 없으면 buildDrawingFromImage가 넣어둔 "지금 프리셋" 유지(구버전 파일 호환)
         nd.floor = typeof dd.floor === 'string' ? dd.floor.trim().slice(0, 40) : '';   // 도면의 층수(2026-11-19)
         nd.cad = sanitizeCadRef(dd.cad);   // 캐드 기준점(2026-12-03) — 없는 예전 파일은 null
+        nd.zones = sanitizeZones(dd.zones);   // 층 구역(2026-12-15) — 없는 예전 파일은 빈 목록
         drawings.push(nd);
         settled++; finishIfDone();
       };
@@ -16289,7 +16410,7 @@
       iconSizeMult: iconSizeMult,
       seriesPresetName: activePresetName,
       seriesSnapshot: DEFECT_TYPES,
-      drawings: drawings.map(d=>({ id:d.id, name:d.name, surveyLocation:d.surveyLocation||'', floor:d.floor||'', imgSrc:d.imgSrc, markers:d.markers, sketch:d.sketch||[], isBlank:!!d.isBlank, legendPct:d.legendPct||null, legendFramePct:d.legendFramePct||null, legendScale:d.legendScale||null, imgScale:d.imgScale||null, presetName:d.presetName||null, legendTitle:d.legendTitle||'', legendLabels:d.legendLabels||null, cad:d.cad||null }))
+      drawings: drawings.map(d=>({ id:d.id, name:d.name, surveyLocation:d.surveyLocation||'', floor:d.floor||'', imgSrc:d.imgSrc, markers:d.markers, sketch:d.sketch||[], isBlank:!!d.isBlank, legendPct:d.legendPct||null, legendFramePct:d.legendFramePct||null, legendScale:d.legendScale||null, imgScale:d.imgScale||null, presetName:d.presetName||null, legendTitle:d.legendTitle||'', legendLabels:d.legendLabels||null, cad:d.cad||null, zones:d.zones||[] }))
     };
   }
 
@@ -17042,6 +17163,7 @@
       }
       return;
     }
+    if((e.key==='Delete' || e.key==='Backspace') && zoneEdit && zoneEdit.sel && !isEditing && !justLeftEditable){ e.preventDefault(); deleteSelectedZone(); return; }
     if((e.key==='Delete' || e.key==='Backspace') && selectedIds.size>0 && !isEditing && !justLeftEditable){ e.preventDefault(); deleteSelected(); return; }
     if(e.key==='Enter' && cropMode && cropRect && !isEditing){ e.preventDefault(); performCropApply(); return; }
     if(e.key==='Enter' && pastePlace && !isEditing){ e.preventDefault(); applyPastePlace(); return; }
@@ -17060,6 +17182,7 @@
       if(cadPick){ e.preventDefault(); cancelCadPick(); return; }
       if(isCadCopyOpen()){ e.preventDefault(); closeCadCopyModal(); return; }
       if(scaleCmd){ e.preventDefault(); cancelScaleCmd(); return; }
+      if(zoneEdit){ e.preventDefault(); cancelZoneEdit(); return; }
       // 「모든 도면 자르기」 미리보기는 자르기 모드 위에 뜬다 — 자르기보다 먼저 닫아야 한다.
       if(isCropAllOpen()){ e.preventDefault(); closeCropAllModal(); return; }
       if(cropMode){ e.preventDefault(); exitCropMode(); return; }
@@ -17361,6 +17484,8 @@
     if(cadPick && cadPickPointerDown(d, p, e)) return;
     // 축척 — 기준점·참조 점을 누르는 중(2026-12-04)
     if(scaleCmd && scaleCmdPointerDown(d, p, e)) return;
+    // 층 구역 고치는 중 — 끌어 새 구역, 구역 안을 끌어 옮기기, 모서리로 크기(2026-12-15)
+    if(zoneEdit && zoneEditPointerDown(d, p, e)) return;
 
     // 「+ 가지」를 누른 뒤 = 이번에 누르는 자리가 새 가지 인출선의 끝이다. 누른 채 끌면 이어서 맞춘다.
     if(branchPlace){
@@ -17584,6 +17709,7 @@
       // Space를 누르고 있는 동안은 "지금 누르면 화면 이동"이라는 뜻이므로, 아래의 마커/손잡이 위치별
       // 커서 판정을 건너뛰고 손바닥 커서를 유지한다.
       if(spaceKeyDown){ canvas.style.cursor = 'grab'; return; }
+      if(zoneEdit){ zoneEditHover(canvasPointFromEvent(e), e); return; }
       if(cropMode){
         // 자르기에서도 "지금 누르면 무엇이 일어나는지"를 커서로 미리 알린다:
         // 손잡이 위 = 크기 바꾸기, 상자 안 = 옮기기, 바깥 = 새로 잡기.
@@ -17651,6 +17777,7 @@
     const p = canvasPointFromEvent(e);
     if(coordGuideOn){ lastMouseCanvasPt = { x:p.x, y:p.y }; }
     if(pastePlacePointerMove(p)) return;
+    if(isZoneAction(pendingAction.mode)){ zoneEditPointerMove(d, p, e); return; }
 
     if(pendingAction.mode==='crop'){
       pendingAction.curX = p.x; pendingAction.curY = p.y;
@@ -17889,6 +18016,7 @@
       return;
     }
     const d = getActiveDrawing();
+    if(d && isZoneAction(action.mode)){ zoneEditPointerUp(d, action); return; }
     if(d && isSketchAction(action.mode)){
       handleSketchPointerUp(d, action);
       return;
@@ -18580,7 +18708,7 @@
         id: d.id, name: d.name, surveyLocation: d.surveyLocation||'', floor: d.floor||'', legendPct: d.legendPct||null,
         legendFramePct: d.legendFramePct||null, imgScale: d.imgScale||null,
         legendScale: d.legendScale||null, presetName: d.presetName||null,
-        legendTitle: d.legendTitle||'', legendLabels: d.legendLabels||null, cad: d.cad||null,
+        legendTitle: d.legendTitle||'', legendLabels: d.legendLabels||null, cad: d.cad||null, zones: d.zones||[],
         // 그린 선은 벡터라 이 "가벼운 메타" 쪽에 실린다 — 30초 주기 자동저장에 그대로 따라오고,
         // 무거운 이미지 저장(imagesDirty)을 건드리지 않는다.
         sketch: d.sketch||[], isBlank: !!d.isBlank,
@@ -19173,14 +19301,24 @@
       markers: cloneMarkersForUndo(d.markers || []),
       sketch: cloneSketchForUndo(d.sketch || []),
       cad: cloneCadRef(d.cad),
+      zones: cloneZones(d.zones),
     };
   }
   // keepIds : 붙여넣기 대상 도면 자신 — 마킹 id·고유번호를 그대로 둔다(사진 메모·연결이 끊기지 않게)
   function composeItemsMapped(items, W, H){
     const rOut = markerRadiusNatural({ naturalW: W, naturalH: H });
     const shortOut = Math.max(1, Math.min(W, H));
-    const markers = [], sketch = [];
+    const markers = [], sketch = [], zones = [];
     let cad = null;
+    // 층이 다른 도면을 한 장에 모으면, 층 구역이 없는 조각은 그 조각 전체를 도면 층의 구역으로 만든다 —
+    // 그래야 합친 뒤에도 번호가 층마다 1부터다(2026-12-15). 모두 같은 층이면 구역을 만들지 않는다.
+    const pieceFloors = new Set();
+    items.forEach(it=>{
+      const zs = it.snap.zones || [];
+      if(zs.length) zs.forEach(z=>{ if(z.floor) pieceFloors.add(z.floor); });
+      else if(it.snap.floor) pieceFloors.add(it.snap.floor);
+    });
+    const autoZones = pieceFloors.size >= 2;
     items.forEach((it, itemIdx)=>{
       const s = it.snap, k = it.k;
       const sw = s.naturalW, sh = s.naturalH;
@@ -19188,6 +19326,8 @@
       const fy = v=> (it.y + v/100*sh*k) / H * 100;
       // 캐드 기준점 : 붙여넣기 대상(keepIds) 또는 합치기의 첫 도면 것만 이어받는다 — 조각마다 기준이 다를 수 있다
       if(!cad && s.cad && (it.keepIds || itemIdx === 0)) cad = remapCadRef(s.cad, p=> ({ x: fx(p.x), y: fy(p.y) }));
+      if((s.zones || []).length) remapZones(s.zones, p=> ({ x: fx(p.x), y: fy(p.y) })).forEach(z=> zones.push(it.keepIds ? z : Object.assign(z, { id: newZoneId() })));
+      else if(autoZones && s.floor) zones.push(...sanitizeZones([{ id: newZoneId(), floor: s.floor, x: fx(0), y: fy(0), w: fx(100)-fx(0), h: fy(100)-fy(0) }]));
       const lf = markerRadiusNatural(s) * k / rOut;
       const sf = Math.min(sw, sh) * k / shortOut;
       const idMap = new Map();
@@ -19220,7 +19360,7 @@
         sketch.push(o);
       });
     });
-    return { markers, sketch, cad };
+    return { markers, sketch, cad, zones };
   }
   // items 의 x·y·k 는 아무 단위(배치 단위)로 줘도 된다 — 바깥 경계를 0 기준으로 옮기고, 긴 변이 상한을
   // 넘으면 통째로 줄인 뒤 그림을 만든다. 돌려주는 것 : Promise<{ src, img, W, H, markers, sketch }>
@@ -19256,7 +19396,7 @@
     pushImageUndo(d);
     d.imgSrc = res.src; d.imgEl = res.img; d.naturalW = res.W; d.naturalH = res.H;
     const fit = fitBaseSize(res.W, res.H); d.baseW = fit.baseW; d.baseH = fit.baseH;
-    d.markers = res.markers; d.sketch = res.sketch; d.cad = res.cad || null;
+    d.markers = res.markers; d.sketch = res.sketch; d.cad = res.cad || null; d.zones = res.zones || [];
     d.legendPct = null; d.legendFramePct = null;   // 그림 크기가 바뀌었으니 범례는 기본 자리로
     renumberDrawingMarkers(d, { silent:true });
     markImagesDirty();
@@ -19265,7 +19405,7 @@
   }
   function addComposedDrawing(res, name, base){
     const nd = buildDrawingFromImage(res.img, res.src, name);
-    nd.markers = res.markers; nd.sketch = res.sketch; nd.cad = res.cad || null;
+    nd.markers = res.markers; nd.sketch = res.sketch; nd.cad = res.cad || null; nd.zones = res.zones || [];
     if(base){
       if(base.presetName) nd.presetName = base.presetName;
       nd.floor = base.floor || '';
@@ -19834,6 +19974,221 @@
     }
   }
 
+
+  // ---------- 층 구역 고치기 (2026-12-15) ----------
+  var zoneEdit = null;   // { drawingId, sel: 고른 구역 id }
+  function isZoneAction(mode){ return mode === 'zoneDraw' || mode === 'zoneMove' || mode === 'zoneResize'; }
+  function zoneEditDrawing(){ const d = getActiveDrawing(); return (d && zoneEdit && zoneEdit.drawingId === d.id) ? d : null; }
+  function startZoneEdit(){
+    const d = getActiveDrawing();
+    if(!d){ showToast('먼저 도면을 추가해주세요.'); return; }
+    if(pastePlace) cancelPastePlace();
+    if(cadPick) cancelCadPick();
+    if(scaleCmd) cancelScaleCmd();
+    if(cropMode) exitCropMode();
+    if(!Array.isArray(d.zones)) d.zones = [];
+    zoneEdit = { drawingId: d.id, sel: null };
+    document.getElementById('zoneEditBar').style.display = 'flex';
+    updateZoneEditBar();
+    updateSelActBar();
+    renderMarkerLayer();
+  }
+  function cancelZoneEdit(){
+    zoneEdit = null;
+    const b = document.getElementById('zoneEditBar'); if(b) b.style.display = 'none';
+    if(pendingAction && isZoneAction(pendingAction.mode)) pendingAction = null;
+    updateSelActBar();
+    renderDrawingTabs();
+    renderCanvas(); renderTable();
+  }
+  function updateZoneEditBar(){
+    const d = zoneEditDrawing(); if(!d) return;
+    const z = zoneEdit.sel ? (d.zones || []).find(x=> x.id === zoneEdit.sel) : null;
+    if(zoneEdit.sel && !z) zoneEdit.sel = null;
+    const n = (d.zones || []).length;
+    document.getElementById('zoneEditText').innerHTML = z
+      ? `고른 구역 <b>${escapeHTML(z.floor || '층 미정')}</b> — 안을 끌어 옮기기, 모서리로 크기`
+      : (n ? `<b>층 구역 ${n}개</b> — 빈 곳을 끌어 구역 추가, 구역을 눌러 고르기` : '<b>층 구역</b> — 도면 위를 끌어 한 층 평면을 감싸세요(층마다 하나씩)');
+    document.getElementById('btnZoneFloor').style.display = z ? '' : 'none';
+    document.getElementById('btnZoneDel').style.display = z ? '' : 'none';
+  }
+  function zonePxRect(z, w, h){ return { x0: z.x/100*w, y0: z.y/100*h, x1: (z.x+z.w)/100*w, y1: (z.y+z.h)/100*h }; }
+  function canvasCssUnit(){
+    const cv = document.getElementById('mainCanvas');
+    const rect = cv.getBoundingClientRect();
+    return rect.width > 0 ? cv.width / rect.width : 1;
+  }
+  // 고른 구역의 모서리 — 가까우면 그 모서리
+  function zoneCornerHit(d, p, e){
+    if(!zoneEdit || !zoneEdit.sel) return null;
+    const z = (d.zones || []).find(x=> x.id === zoneEdit.sel); if(!z) return null;
+    const cv = document.getElementById('mainCanvas');
+    const r = zonePxRect(z, cv.width, cv.height);
+    const tol = (isTouchEvent(e) ? 22 : 10) * canvasCssUnit();
+    const cs = [{ c:'00', x:r.x0, y:r.y0 }, { c:'10', x:r.x1, y:r.y0 }, { c:'01', x:r.x0, y:r.y1 }, { c:'11', x:r.x1, y:r.y1 }];
+    const hit = cs.find(q=> Math.abs(q.x-p.x) <= tol && Math.abs(q.y-p.y) <= tol);
+    return hit ? { z, c: hit.c } : null;
+  }
+  function zoneEditHover(p, e){
+    const d = zoneEditDrawing(); if(!d) return;
+    const ch = zoneCornerHit(d, p, e);
+    canvas.style.cursor = ch ? ((ch.c === '00' || ch.c === '11') ? 'nwse-resize' : 'nesw-resize')
+      : (zoneAtPct(d, canvasPtToPct(p)) ? 'move' : 'crosshair');
+  }
+  function zoneEditPointerDown(d, p, e){
+    if(!zoneEdit) return false;
+    if(zoneEdit.drawingId !== d.id){ cancelZoneEdit(); return false; }
+    if(e.preventDefault) e.preventDefault();
+    const q = canvasPtToPct(p);
+    const ch = zoneCornerHit(d, p, e);
+    if(ch){
+      const z = ch.z;
+      // 끄는 모서리의 맞은편 모서리를 고정
+      const fx = ch.c[0] === '0' ? z.x + z.w : z.x, fy = ch.c[1] === '0' ? z.y + z.h : z.y;
+      pendingAction = { mode:'zoneResize', id: z.id, fixed: { x:fx, y:fy }, orig: Object.assign({}, z), moved:false };
+      return true;
+    }
+    const hit = zoneAtPct(d, q);
+    if(hit){
+      zoneEdit.sel = hit.id;
+      pendingAction = { mode:'zoneMove', id: hit.id, start: q, orig: Object.assign({}, hit), moved:false };
+      updateZoneEditBar();
+      renderMarkerLayer();
+      return true;
+    }
+    zoneEdit.sel = null;
+    pendingAction = { mode:'zoneDraw', a: q, b: q };
+    updateZoneEditBar();
+    renderMarkerLayer();
+    return true;
+  }
+  function zoneEditPointerMove(d, p){
+    const a = pendingAction; if(!a) return;
+    const q = canvasPtToPct(p);
+    q.x = clamp(q.x, 0, 100); q.y = clamp(q.y, 0, 100);
+    if(a.mode === 'zoneDraw'){ a.b = q; scheduleMarkerRender(); return; }
+    const z = (d.zones || []).find(x=> x.id === a.id); if(!z) return;
+    if(!a.moved){ pushUndo(d); a.moved = true; }
+    if(a.mode === 'zoneMove'){
+      z.x = clamp(a.orig.x + (q.x - a.start.x), 0, 100 - a.orig.w);
+      z.y = clamp(a.orig.y + (q.y - a.start.y), 0, 100 - a.orig.h);
+    } else {
+      z.x = Math.min(a.fixed.x, q.x); z.y = Math.min(a.fixed.y, q.y);
+      z.w = Math.max(0.5, Math.abs(q.x - a.fixed.x)); z.h = Math.max(0.5, Math.abs(q.y - a.fixed.y));
+    }
+    markDirty();
+    scheduleMarkerRender();
+  }
+  function zoneEditPointerUp(d, a){
+    if(a.mode === 'zoneDraw'){
+      const x0 = Math.min(a.a.x, a.b.x), y0 = Math.min(a.a.y, a.b.y);
+      const w = Math.abs(a.b.x - a.a.x), h = Math.abs(a.b.y - a.a.y);
+      if(w < 2 || h < 2){ renderMarkerLayer(); return; }   // 그냥 누른 것 = 고른 것 풀기
+      pushUndo(d);
+      const z = { id: newZoneId(), floor: '', x: x0, y: y0, w, h };
+      d.zones = (d.zones || []).concat([z]);
+      zoneEdit.sel = z.id;
+      markDirty();
+      updateZoneEditBar();
+      renderMarkerLayer();
+      askZoneFloor(z.id, true);
+      return;
+    }
+    if(a.moved){ renderCanvas(); renderTable(); renderDrawingTabs(); }
+    else renderMarkerLayer();
+    updateZoneEditBar();
+  }
+  // 다음 층 짐작 : 이미 있는 구역 층 중 가장 위층의 다음 층
+  function guessNextZoneFloor(d){
+    const fl = (d.zones || []).map(z=> z.floor).filter(Boolean);
+    if(!fl.length) return d.floor || floorFromDrawingName(d.name) || '';
+    const top = fl.slice().sort((a, b)=> floorSortValue(b) - floorSortValue(a))[0];
+    const p = parseFloorValue(top);
+    if(!p || p.mezz) return '';
+    if(p.under) return p.n > 1 ? '지하' + (p.n-1) + '층' : '지상1층';
+    return '지상' + (p.n+1) + '층';
+  }
+  function setZoneFloor(d, z, v, isNew){
+    v = String(v || '').trim().slice(0, 40);
+    if(v === z.floor){ updateZoneEditBar(); return; }
+    if(!isNew) pushUndo(d);
+    const old = z.floor;
+    z.floor = v;
+    // 이 구역에서 예전 층 이름을 받은 마킹은 새 이름으로(syncZoneFloors 는 아는 층 이름만 바꾼다)
+    if(old) d.markers.forEach(m=>{
+      const fk = locKeysOf(m).floor;
+      if(fk && String(m[fk]||'').trim() === old && zoneOfMarker(d, m) === z){ m[fk] = v; dropFloorInk(m, fk); }
+    });
+    markDirty();
+    updateZoneEditBar();
+    renderDrawingTabs();
+    renderCanvas(); renderTable();
+  }
+  function askZoneFloor(id, isNew){
+    const d = zoneEditDrawing(); if(!d) return;
+    const z = (d.zones || []).find(x=> x.id === id); if(!z) return;
+    const guess = isNew ? guessNextZoneFloor(d) : '';
+    if(!locTax()){
+      const v = prompt('이 구역의 층수', z.floor || guess);
+      if(v !== null) setZoneFloor(d, z, formatFloorValue(v), isNew);
+      return;
+    }
+    openStepPopup(document.getElementById('btnZoneFloor').style.display === 'none' ? document.getElementById('zoneEditText') : document.getElementById('btnZoneFloor'), 'floor', ()=> z.floor || '', {
+      lead: guess && guess !== z.floor ? [guess] : [], leadTitle: '다음 층 짐작',
+      noneLabel: '(정하지 않음)',
+      onValue: v=> setZoneFloor(d, z, v, isNew),
+    });
+  }
+  function deleteSelectedZone(){
+    const d = zoneEditDrawing(); if(!d || !zoneEdit.sel) return;
+    pushUndo(d);
+    d.zones = (d.zones || []).filter(z=> z.id !== zoneEdit.sel);
+    zoneEdit.sel = null;
+    markDirty();
+    updateZoneEditBar();
+    renderDrawingTabs();
+    renderCanvas(); renderTable();
+  }
+  // 화면 그리기 : 평소엔 옅은 점선 + 층 이름표, 고치는 중엔 진하게 + 고른 구역 모서리 손잡이
+  function drawZonesOverlay(ctx, d, w, h){
+    const editing = !!(zoneEdit && zoneEdit.drawingId === d.id);
+    const zs = (d.zones || []).slice();
+    const a = (editing && pendingAction && pendingAction.mode === 'zoneDraw') ? pendingAction : null;
+    if(!zs.length && !a) return;
+    const u = canvasCssUnit();
+    ctx.save();
+    zs.forEach(z=>{
+      const r = zonePxRect(z, w, h), sel = editing && zoneEdit.sel === z.id;
+      const col = sel ? '#e65100' : '#1565c0';
+      if(editing){ ctx.fillStyle = sel ? 'rgba(230,81,0,0.08)' : 'rgba(21,101,192,0.06)'; ctx.fillRect(r.x0, r.y0, r.x1-r.x0, r.y1-r.y0); }
+      ctx.globalAlpha = editing ? 1 : 0.6;
+      ctx.setLineDash([8*u, 5*u]);
+      ctx.strokeStyle = col; ctx.lineWidth = (editing ? 2 : 1.4) * u;
+      ctx.strokeRect(r.x0, r.y0, r.x1-r.x0, r.y1-r.y0);
+      ctx.setLineDash([]);
+      const label = z.floor || '층 미정';
+      ctx.font = `700 ${12*u}px system-ui, sans-serif`;
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = col;
+      ctx.fillRect(r.x0, r.y0, tw + 10*u, 18*u);
+      ctx.fillStyle = '#ffffff'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, r.x0 + 5*u, r.y0 + 9*u);
+      ctx.globalAlpha = 1;
+      if(sel){
+        ctx.fillStyle = '#ffffff'; ctx.strokeStyle = col; ctx.lineWidth = 2*u;
+        [[r.x0, r.y0], [r.x1, r.y0], [r.x0, r.y1], [r.x1, r.y1]].forEach(([x, y])=>{
+          ctx.fillRect(x-5*u, y-5*u, 10*u, 10*u); ctx.strokeRect(x-5*u, y-5*u, 10*u, 10*u);
+        });
+      }
+    });
+    if(a){
+      const x0 = Math.min(a.a.x, a.b.x)/100*w, y0 = Math.min(a.a.y, a.b.y)/100*h;
+      ctx.setLineDash([8*u, 5*u]); ctx.strokeStyle = '#e65100'; ctx.lineWidth = 2*u;
+      ctx.strokeRect(x0, y0, Math.abs(a.b.x-a.a.x)/100*w, Math.abs(a.b.y-a.a.y)/100*h);
+    }
+    ctx.restore();
+  }
+
   // ---------- 기준점 찍기 ----------
   var cadPick = null;   // { drawingId, pts:[{x,y}%] } — 도면 위에서 기준점 둘을 누르는 중
   function startCadPick(){
@@ -20312,7 +20667,7 @@
     const bar = document.getElementById('selActBar'); if(!bar) return;
     const d = getActiveDrawing();
     const it = selectedItems(d);
-    const busy = !!scaleCmd || !!cadPick || !!pastePlace || cropMode || gridViewMode || !!branchPlace;
+    const busy = !!scaleCmd || !!cadPick || !!pastePlace || cropMode || gridViewMode || !!branchPlace || !!zoneEdit;
     const show = !busy && (it.markers.length + it.strokes.length) > 0;
     bar.style.display = show ? 'flex' : 'none';
     if(!show) return;
@@ -20667,6 +21022,10 @@
   // ---------- 단추 ----------
   document.getElementById('btnCadRefPick').addEventListener('click', startCadPick);
   document.getElementById('btnCadRefMenu').addEventListener('click', startCadPick);
+  document.getElementById('btnZoneMenu').addEventListener('click', startZoneEdit);
+  document.getElementById('btnZoneDone').addEventListener('click', cancelZoneEdit);
+  document.getElementById('btnZoneDel').addEventListener('click', deleteSelectedZone);
+  document.getElementById('btnZoneFloor').addEventListener('click', ()=>{ if(zoneEdit && zoneEdit.sel) askZoneFloor(zoneEdit.sel); });
   document.getElementById('btnCadPickCancel').addEventListener('click', cancelCadPick);
   document.getElementById('btnCadPickUndo').addEventListener('click', ()=>{ if(cadPick){ cadPick.pts.pop(); updateCadPickBar(); renderMarkerLayer(); } });
   document.getElementById('btnCadExportCur').addEventListener('click', ()=> exportDxf('current'));
@@ -20738,6 +21097,7 @@
   window.__markerDbg = {
     // 2026-12-03 캐드(DXF) 주고받기 (tests/test-1203.mjs)
     // 2026-12-04 축척·캐드로 복사 (tests/test-1204.mjs)
+    t1215: { startZoneEdit, cancelZoneEdit, sanitizeZones, remapZones, zoneOfMarker, renumberDrawingMarkers, rotateDrawing, cropDrawingTo, composeDrawingImage, applyComposeToDrawing, addComposedDrawing, snapshotDrawing, buildProjectSnapshot, buildProjectMetaSnapshot, get zoneEdit(){ return zoneEdit; } },
     t1204: { startScaleCmd, cancelScaleCmd, applyScaleCmd, parseScaleFactor, selectionCenterPct, copySelectionAsCadCommands, buildSelectionCad,
       saveSelectionDxf, saveSelectionScript, openCadCopyModal, closeCadCopyModal, isCadCopyOpen, updateSelActBar,
       get scaleCmd(){ return scaleCmd; }, get lastCadCommandText(){ return lastCadCommandText; } },
