@@ -116,9 +116,9 @@ function runScript(text) {
 console.log('\n[⓪ 켜기]');
 await boot();
 await cdp.send('Browser.grantPermissions', { origin: new URL(APP).origin, permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'] }).catch(() => {});
-ok(await ev(`document.body.innerHTML.includes('sc36')`), '버전 sc36');
+ok(await ev(`document.body.innerHTML.includes('sc37')`), '버전 sc37');
 const sw = fs.readFileSync(path.join(HERE, '..', 'service-worker.js'), 'utf8');
-ok(sw.includes("CACHE_VERSION = 'sc36'"), '서비스워커 sc36');
+ok(sw.includes("CACHE_VERSION = 'sc37'"), '서비스워커 sc37');
 ok(await ev(`typeof Cad.ScriptWriter==='function'`), 'cad.js 에 ScriptWriter');
 
 await ev(`__markerDbg.addBlankDrawing(); true`); await sleep(700);
