@@ -2,7 +2,8 @@
      ① 날짜별 번호 : 날짜가 바뀌면 시작 번호부터, setNext 는 오늘 번호, 「프로젝트 기준 자동」은 오늘 찍은 사진만 센다
      ② 촬영 목록 : 날짜 폴더 → 그날 사진(갤러리처럼 정사각형, 사진이 많아도 안 겹침)
      ③ 번호 검색 (폴더 목록이면 모든 날짜, 폴더 안이면 그 날짜)
-     ④ 사진 보기 옆으로 밀어 넘기기(실제 터치), ‹ › 단추, 보는 중 삭제 → 다음 사진
+     ④ 사진 보기 옆으로 밀어 넘기기(실제 터치), ‹ › 단추 없음(sc39), 보는 중 삭제 → 다음 사진
+     ⑤-2 (sc39) 길게 누른 채 끌어서 여러 장 고르기 (실제 터치)
      ⑤ ZIP 은 날짜 폴더로, 「이 날짜 삭제」
 
      node ../stamp-camera/tests/serve.mjs 8125 C:/Users/user/Desktop/CL
@@ -141,6 +142,28 @@ await setSearch('99');
 ok(await ev(`!${sc('lnomatch')}.hidden`), '없는 번호 → 「찾는 번호가 없다」');
 await setSearch('');
 
+console.log('\n[5-2] 길게 누른 채 끌어서 여러 장 고르기 (sc39, 실제 터치)');
+const tileAt = (i) => ev(`(()=>{const r=document.querySelectorAll('.sc-ov .sc-item:not(.folder)')[${i}].getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2}})()`);
+const dragSel = async (from, to, steps = 8, hold = 700) => {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+  await sleep(hold);
+  for (let i = 1; i <= steps; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (to.x - from.x) * i / steps, y: from.y + (to.y - from.y) * i / steps }] }); await sleep(30); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await sleep(300);
+};
+const selNums = () => ev(`[...document.querySelectorAll('.sc-ov .sc-item.sel span')].map(s=>s.textContent)`);
+const sTop0 = await ev(`${sc('lscroll')}.scrollTop`);
+await dragSel(await tileAt(0), await tileAt(4));
+ok(await ev(`!${sc('lselbar')}.hidden`), '길게 누르면 선택 모드');
+eq(await selNums(), ['0012', '0011', '0010', '0009', '0008'], '처음 사진부터 끈 곳까지 5장 (옆·다음 줄)');
+eq(await ev(`${sc('lselcount')}.textContent`), '5장 선택', '「5장 선택」');
+eq(await ev(`${sc('lscroll')}.scrollTop`), sTop0, '끄는 동안 목록이 안 굴러감');
+ok(await ev(`${sc('viewer')}.hidden`), '손을 떼도 사진 보기가 안 열림');
+await dragSel(await tileAt(0), await tileAt(1), 4);
+eq(await selNums(), ['0010', '0009', '0008'], '고른 사진에서 시작해 끌면 그 범위를 풂');
+await shot('1223-3b-drag.png'); await sleep(400);
+await clickSc('lselcancel');
+
 console.log('\n[6] 사진 보기 — 옆으로 밀기 (실제 터치)');
 await ev(`document.querySelector('.sc-ov .sc-item:not(.folder)').click(); true`);
 ok(await waitFor(`!${sc('viewer')}.hidden && ${sc('vpos')}.textContent==='1 / ${N}'`), `열림 1 / ${N}`);
@@ -162,10 +185,7 @@ await swipe(st.x + st.w * 0.8, st.x + st.w * 0.95);
 ok((await vname()).includes('0012'), '첫 사진에서 오른쪽으로 밀어도 그대로');
 await swipe(st.x + st.w * 0.5, st.x + st.w * 0.46, 4, 60);
 ok((await vname()).includes('0012'), '조금만 천천히 밀면 제자리');
-await clickSc('vnext'); await sleep(400);
-ok((await vname()).includes('0011'), '› 단추 → 0011');
-await clickSc('vprev'); await sleep(400);
-ok((await vname()).includes('0012'), '‹ 단추 → 0012');
+eq(await ev(`document.querySelectorAll('.sc-ov .sc-vnav, .sc-ov [data-sc="vprev"], .sc-ov [data-sc="vnext"]').length`), 0, '사진 위에 ‹ › 단추(가운데 막대)가 없음 (sc39)');
 await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
 await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
 await sleep(400);

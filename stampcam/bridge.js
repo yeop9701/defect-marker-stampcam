@@ -155,7 +155,7 @@ const CSS = `
 .sc-lhead small{font-weight:500;opacity:.7;font-size:13px;margin-left:6px;}
 .sc-lbar{display:flex;flex-wrap:wrap;gap:8px;padding:0 12px 8px;align-items:center;}
 .sc-lbar .sc-btn{min-height:38px;font-size:13px;}
-.sc-lbar .grow{flex:1;}
+.sc-lbar .grow{flex:1 0 auto;white-space:nowrap;}
 .sc-btn.pri{background:#2a78d6;border-color:#2a78d6;}
 .sc-btn.dan{color:#ff8a80;border-color:rgba(255,138,128,.5);}
 .sc-lmode{font-size:12px;opacity:.85;padding:0 12px 6px;line-height:1.5;}
@@ -197,11 +197,6 @@ const CSS = `
 .sc-vtrack img[data-k="0"]{left:0;}
 .sc-vtrack img[data-k="1"]{left:100%;}
 .sc-vtrack img:not([src]){visibility:hidden;}
-.sc-vnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border:0;border-radius:10px;background:rgba(0,0,0,.35);
-  color:#fff;font-size:34px;line-height:1;cursor:pointer;padding:0 0 4px;}
-.sc-vnav.prev{left:6px;}
-.sc-vnav.next{right:6px;}
-.sc-vnav[hidden]{display:none;}
 .sc-vpos{position:absolute;top:calc(10px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.5);
   font-size:13px;padding:4px 10px;border-radius:12px;pointer-events:none;}
 .sc-vpos:empty{display:none;}
@@ -297,7 +292,7 @@ function open(opts) {
         '<button type="button" class="sc-btn" data-sc="lback">‹ 날짜 목록</button><b data-sc="ldaytitle"></b>' +
       '</div>' +
       '<div class="sc-lscroll" data-sc="lscroll">' +
-        '<p class="sc-ltip" data-sc="ltip">사진을 길게 누르거나 [선택]을 눌러 여러 장을 고를 수 있다. <b style="color:#ffd84d">결함</b> 표시는 이번에 찍어 결함에 붙인 사진.</p>' +
+        '<p class="sc-ltip" data-sc="ltip">사진을 길게 누른 채 옆 사진으로 끌면 여러 장을 한꺼번에 고른다. <b style="color:#ffd84d">결함</b> 표시는 이번에 찍어 결함에 붙인 사진.</p>' +
         '<div class="sc-grid" data-sc="lgrid"></div>' +
         '<p class="sc-lempty" data-sc="lempty" hidden>아직 촬영한 사진이 없다.</p>' +
         '<p class="sc-lempty" data-sc="lnomatch" hidden>찾는 번호가 없다.</p>' +
@@ -308,8 +303,6 @@ function open(opts) {
       '<div class="sc-vstage" data-sc="vstage"><div class="sc-vtrack" data-sc="vtrack">' +
         '<img data-k="-1" alt=""><img data-sc="vimg" data-k="0" alt=""><img data-k="1" alt="">' +
         '</div>' +
-        '<button type="button" class="sc-vnav prev" data-sc="vprev" aria-label="앞 사진">‹</button>' +
-        '<button type="button" class="sc-vnav next" data-sc="vnext" aria-label="다음 사진">›</button>' +
         '<span class="sc-vpos" data-sc="vpos"></span>' +
       '</div>' +
       '<div class="sc-vbar"><span data-sc="vname"></span><div>' +
@@ -575,7 +568,7 @@ function open(opts) {
     $('lnomatch').hidden = !q || L.ids.length > 0 || !L.items.length;
     $('ltip').innerHTML = folders
       ? '날짜 폴더를 누르면 그날 찍은 사진이 나온다. 번호는 날짜마다 1부터 시작한다.'
-      : '사진을 길게 누르거나 [선택]을 눌러 여러 장을 고를 수 있다. 사진을 누른 뒤 옆으로 밀면 다음 사진. <b style="color:#ffd84d">결함</b> 표시는 이번에 찍어 결함에 붙인 사진.';
+      : '사진을 길게 누른 채 옆 사진으로 끌면 여러 장을 한꺼번에 고른다. 사진을 누른 뒤 옆으로 밀면 다음 사진. <b style="color:#ffd84d">결함</b> 표시는 이번에 찍어 결함에 붙인 사진.';
     $('lzip').textContent = L.day ? '이 날짜 ZIP' : '전체 ZIP';
     $('lcsv').textContent = L.day ? '이 날짜 CSV' : '목록 CSV';
     $('lclear').textContent = L.day ? '이 날짜 삭제' : '전체 삭제';
@@ -604,7 +597,54 @@ function open(opts) {
     renderList();
     return items;
   }
-  /* 누르면 보기(선택 모드에서는 고르기), 길게 누르면 선택 모드로 */
+  /* 길게 누른 채로 끌면 처음 사진부터 손가락 아래 사진까지 한꺼번에 고르기 (목록 순서 범위).
+     처음 사진이 이미 골라져 있었으면 그 범위를 풂. 위·아래 끝으로 끌면 목록이 저절로 움직임. (독립 스탬프 카메라 v1.11.1 과 같음) */
+  let drag = null, dragEndAt = 0;
+  function startDrag(id, e) {
+    const anchor = L.ids.indexOf(id);
+    if (anchor < 0) return;
+    drag = { anchor, cur: anchor, base: new Set(L.sel), add: !L.sel.has(id), x: e.clientX, y: e.clientY, raf: 0 };
+    applyDrag();
+    window.addEventListener('pointermove', dragMove, true);
+    window.addEventListener('pointerup', endDrag, true);
+    window.addEventListener('pointercancel', endDrag, true);
+    drag.raf = requestAnimationFrame(dragTick);
+  }
+  function applyDrag() {
+    L.sel.clear();
+    drag.base.forEach((x) => L.sel.add(x));
+    const a = Math.min(drag.anchor, drag.cur), z = Math.max(drag.anchor, drag.cur);
+    for (let i = a; i <= z; i++) { if (drag.add) L.sel.add(L.ids[i]); else L.sel.delete(L.ids[i]); }
+    renderSel();
+  }
+  function dragHit() {
+    const el = document.elementFromPoint(drag.x, drag.y);
+    const tile = el && el.closest && el.closest('.sc-item:not(.folder)');
+    if (!tile || !$('lgrid').contains(tile)) return;
+    const i = L.ids.indexOf(Number(tile.dataset.id));
+    if (i >= 0 && i !== drag.cur) { drag.cur = i; applyDrag(); }
+  }
+  function dragMove(e) { if (!drag) return; drag.x = e.clientX; drag.y = e.clientY; dragHit(); }
+  function dragTick() {
+    if (!drag) return;
+    const sc = $('lscroll'), r = sc.getBoundingClientRect();
+    const edge = Math.min(60, r.height / 5);
+    let v = 0;
+    if (drag.y < r.top + edge) v = -Math.ceil((r.top + edge - drag.y) / 4);
+    else if (drag.y > r.bottom - edge) v = Math.ceil((drag.y - (r.bottom - edge)) / 4);
+    if (v) { const before = sc.scrollTop; sc.scrollTop += Math.max(-20, Math.min(20, v)); if (sc.scrollTop !== before) dragHit(); }
+    drag.raf = requestAnimationFrame(dragTick);
+  }
+  function endDrag() {
+    if (!drag) return;
+    cancelAnimationFrame(drag.raf);
+    drag = null; dragEndAt = Date.now();
+    window.removeEventListener('pointermove', dragMove, true);
+    window.removeEventListener('pointerup', endDrag, true);
+    window.removeEventListener('pointercancel', endDrag, true);
+  }
+  document.addEventListener('touchmove', (e) => { if (drag && e.cancelable) e.preventDefault(); }, { passive: false });
+  /* 누르면 보기(선택 모드에서는 고르기), 길게 누르면 선택 모드로 — 누른 채 끌면 여러 장 */
   function bindItem(b, id) {
     let timer = null, long = false, start = null;
     const cancel = () => { clearTimeout(timer); timer = null; };
@@ -613,7 +653,7 @@ function open(opts) {
       timer = setTimeout(() => {
         timer = null; long = true;
         if (!L.selecting) L.selecting = true;
-        L.sel.add(id); renderSel();
+        startDrag(id, e);
         if (navigator.vibrate) navigator.vibrate(30);
       }, 500);
     });
@@ -622,6 +662,7 @@ function open(opts) {
     b.addEventListener('pointercancel', cancel);
     b.addEventListener('contextmenu', (e) => e.preventDefault());
     b.addEventListener('click', () => {
+      long = long && Date.now() - dragEndAt < 350;
       if (long) { long = false; return; }
       if (!L.selecting) return openViewer(id);
       if (L.sel.has(id)) L.sel.delete(id); else L.sel.add(id);
@@ -725,8 +766,6 @@ function open(opts) {
     $('vname').textContent = `${it.name}${it.memo ? ` (${it.memo})` : ''} · ${it.width ? `${it.width}×${it.height} · ` : ''}${(it.blob.size / 1024).toFixed(0)}KB` +
       (sessionOf(it.id) && sessionOf(it.id).back ? ' · 결함에 붙인 사진' : '');
     $('vpos').textContent = V.ids.length > 1 ? `${V.idx + 1} / ${V.ids.length}` : '';
-    $('vprev').hidden = V.idx === 0;
-    $('vnext').hidden = V.idx >= V.ids.length - 1;
     const side = async (img, i) => {
       if (i < 0 || i >= V.ids.length) return img.removeAttribute('src');
       const e = await vLoad(V.ids[i]);
@@ -853,8 +892,6 @@ function open(opts) {
       toast(delNote(ids.length, d));
     },
     vclose: () => closeViewer(),
-    vprev: () => vGo(-1),
-    vnext: () => vGo(1),
     vdl: () => L.viewer && downloadBlob(L.viewer.blob, L.viewer.name),
     vshare: async () => { if (!L.viewer) return; try { await shareBlob(L.viewer.blob, L.viewer.name); } catch (e) { toast(e.message || String(e), 2000); } },
     vdel: async () => {

@@ -70,11 +70,11 @@ const loadFixture = (name) => ev(`(async()=>{const r=await fetch('${FIX}${name}'
 console.log('\n[⓪ 켜기]');
 await boot();
 ok(await ev(`!!window.Cad && typeof Cad.parseDxf==='function'`), 'cad/cad.js 가 읽힘(window.Cad)');
-ok(await ev(`document.getElementById('settingsVersionLabel')?.textContent.includes('sc38') || document.body.innerHTML.includes('sc38')`), '버전 sc38');
+ok(await ev(`document.getElementById('settingsVersionLabel')?.textContent.includes('sc39') || document.body.innerHTML.includes('sc39')`), '버전 sc39');
 ok(await ev(`document.getElementById('addDrawingInput').accept.includes('.dxf')`), '「도면 추가」가 .dxf 를 받음');
 ok(await ev(`document.getElementById('btnAddDrawing').textContent.includes('DXF')`), '  단추 글자에 DXF');
 const sw = fs.readFileSync(path.join(HERE, '..', 'service-worker.js'), 'utf8');
-ok(sw.includes("'./cad/cad.js'") && sw.includes("CACHE_VERSION = 'sc38'"), '서비스워커가 cad.js 를 미리 받음 · sc38');
+ok(sw.includes("'./cad/cad.js'") && sw.includes("CACHE_VERSION = 'sc39'"), '서비스워커가 cad.js 를 미리 받음 · sc39');
 
 /* ================================================================== */
 console.log('\n[① 기준점 맞추기 — 실제 마우스로 두 점]');
