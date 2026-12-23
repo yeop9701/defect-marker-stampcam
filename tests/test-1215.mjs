@@ -85,8 +85,8 @@ await boot();
 await ev(`__markerDbg.addBlankDrawing(); true`); await sleep(700);
 await ev(`__markerDbg.zoomToFit(); true`); await sleep(200);
 ok(await ev(`typeof ${Z}.startZoneEdit==='function'`), '층 구역 기능 있음');
-ok(await ev(`document.body.innerHTML.includes('sc37')`), '버전 sc37');
-ok(fs.readFileSync(path.join(HERE, '..', 'service-worker.js'), 'utf8').includes("CACHE_VERSION = 'sc37'"), '서비스워커 sc37');
+ok(await ev(`document.body.innerHTML.includes('sc38')`), '버전 sc38');
+ok(fs.readFileSync(path.join(HERE, '..', 'service-worker.js'), 'utf8').includes("CACHE_VERSION = 'sc38'"), '서비스워커 sc38');
 ok(await ev(`!!document.getElementById('btnZoneMenu')`), '메뉴에 「층 구역 나누기」');
 
 console.log('\n[① 구역 없으면 예전 번호]');

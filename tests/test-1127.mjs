@@ -155,6 +155,9 @@ eq(await ev(`[window.__clicked, !!document.getElementById('addDrawingPicker')]`)
 console.log('\n[스탬프 번호를 프로젝트에 맞추기]');
 await boot();
 await ev(`__markerDbg.addBlankDrawing(); true`); await sleep(800);
+// 2026-12-23 부터 「날짜가 바뀌면 1부터」가 기본으로 켜져, 켬이면 오늘 찍은 사진만 센다(test-1223).
+// 여기서는 끈 상태의 예전 규칙(사진번호 칸까지 세서 이어 가기)을 그대로 본다.
+await ev(`(()=>{const s=StampCam._debug.loadSettings();s.dailyReset=false;StampCam._debug.saveSettings(s);return true})()`);
 const setCur = (n) => ev(`(()=>{const s=StampCam._debug.loadSettings();s.current=${n};s.sub=1;StampCam._debug.saveSettings(s);return true})()`);
 const cur = () => ev(`StampCam.peek().number`);
 await setCur(57);

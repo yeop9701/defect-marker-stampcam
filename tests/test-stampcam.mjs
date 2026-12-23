@@ -226,7 +226,10 @@ await clickSc('shutter'); await waitFor(`__markerDbg.getActiveDrawing().markers[
 await clickSc('shutter'); await waitFor(`__markerDbg.getActiveDrawing().markers[0].photos.length===6`); await idle();
 eq([await tag(), (await settings()).current], ['16', 18], '두 장 찍음 (0016 · 0017)');
 await clickSc('thumb');
-ok(await waitFor(`!${sc('list')}.hidden && document.querySelectorAll('.sc-ov .sc-item').length===6`), '작은 사진을 누르면 촬영 목록 (스탬프 카메라 목록 6장)');
+ok(await waitFor(`!${sc('list')}.hidden && document.querySelectorAll('.sc-ov .sc-item.folder').length===1`), '작은 사진을 누르면 촬영 목록 — 날짜 폴더(오늘 1개, 2026-12-23)');
+eq(await ev(`document.querySelector('.sc-ov .sc-item.folder b.cnt').textContent`), '6장', '폴더에 6장');
+await ev(`document.querySelector('.sc-ov .sc-item.folder').click(); true`);
+ok(await waitFor(`document.querySelectorAll('.sc-ov .sc-item').length===6 && !${sc('ldaybar')}.hidden`), '폴더를 누르면 그날 사진 6장 (스탬프 카메라 목록)');
 eq(await ev(`[...document.querySelectorAll('.sc-ov .sc-item')].map(b=>b.querySelector('span').textContent.split(' ')[0])`),
   ['0017', '0016', '0015', '0014', '0013', '0012'], '최근 것부터 · 번호가 보인다');
 eq(await ev(`document.querySelectorAll('.sc-ov .sc-item i').length`), 2, '이번에 찍어 결함에 붙인 2장에 「결함」 표시');
@@ -240,7 +243,10 @@ await shot('stampcam-5-viewer.png');
 await clickSc('vdel');
 ok(await waitFor(`document.querySelectorAll('.sc-ov .sc-item').length===5`), '보기에서 삭제 → 목록 5장');
 eq(await nPhotos(), 5, '이번에 붙인 사진이라 결함에서도 빠진다');
-ok(await ev(`${sc('viewer')}.hidden`), '보기가 닫힌다');
+ok(await waitFor(`!${sc('viewer')}.hidden && ${sc('vpos')}.textContent==='1 / 5' && ${sc('vname')}.textContent.includes('0016')`),
+  '보기는 닫히지 않고 다음 사진(0016)으로 (2026-12-23)');
+await clickSc('vclose');
+ok(await ev(`${sc('viewer')}.hidden`), '닫기 → 보기가 닫힌다');
 /* 선택 → 삭제 */
 await clickSc('lsel');
 ok(await ev(`${sc('lgrid')}.classList.contains('selecting') && !${sc('lselbar')}.hidden`), '[선택] → 선택 모드');
@@ -285,6 +291,7 @@ ok(!(await ev(`(document.querySelector('.sc-ov .sc-toast')||{}).textContent||''`
 await ev(`(()=>{const s=JSON.parse(localStorage.getItem('stampcam.settings.v1')); s.saveMode='download'; s.current=16; localStorage.setItem('stampcam.settings.v1', JSON.stringify(s)); return true})()`);
 /* 목록이 열려 있을 때 Esc 는 목록만 닫는다 */
 await clickSc('thumb'); await waitFor(`!${sc('list')}.hidden`);
+await ev(`document.activeElement && document.activeElement.blur(); true`);
 await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
 await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
 ok(await waitFor(`${sc('list')}.hidden`) && await ev(`!!document.querySelector('.sc-ov')`), 'Esc → 목록만 닫히고 촬영 화면은 남는다');

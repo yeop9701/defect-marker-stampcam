@@ -4100,7 +4100,7 @@
   // 배포할 때 아래 두 값을 손으로 갱신한다. APP_BUILD 는 service-worker.js 의 CACHE_VERSION 과
   // 같아야 한다(tests/test-1123d.mjs 가 대조). 「설정」 맨 아래와 결함 목록 아래에 보여, 폰에 새 버전이
   // 떴는지 사용자가 바로 확인할 수 있다(2026-11-23 — 예전 표기 "Ver 2.5 (2026-10-19)" 는 갱신이 멈춰 있었다).
-  const APP_BUILD = 'sc37';
+  const APP_BUILD = 'sc38';
   const APP_BUILD_DATE = '2026-12-15';
   // "미저장 변경사항이 있는가"를 매번 전체 스냅샷을 JSON.stringify해서 비교하면(특히 사진·도면
   // 이미지가 많을 때) beforeunload/자동저장 틱마다 무거운 직렬화가 반복된다. 대신 마커·도면·프로젝트
@@ -15960,13 +15960,16 @@
   // 다만 이 프로젝트에서 마지막으로 번호를 맞춘 뒤 번호가 더 올라가 있으면(같은 현장에서 스탬프 카메라
   // 앱으로 따로 찍은 경우 등) 내리지 않는다 — 내리면 파일 이름이 겹친다.
   const STAMP_OWNER_KEY = 'defectMarkerStampOwner_v1';
-  function projectMaxPhotoNumber(){
+  // today('YYYY-MM-DD') 를 주면 그날 스탬프로 찍어 붙인 사진만 센다 — 날짜별 번호(2026-12-23) : 날짜가 바뀌면 1부터라
+  // 어제 번호(사진번호 칸에 손으로 적은 것 포함, 날짜를 모름)는 오늘 번호와 상관없다. 같은 날 안에서만 프로젝트 기준으로 이어 간다.
+  function projectMaxPhotoNumber(today){
     let max = 0;
     const take = v=> (String(v==null?'':v).match(/\d+/g) || []).forEach(t=>{ const n = parseInt(t, 10); if(n > max && n < 1e7) max = n; });
+    const dayOf = at=>{ const d = new Date(at); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
     drawings.forEach(d=> d.markers.forEach(m=>{
-      const k = photoTagKey(m); if(k) take(m[k]);
+      if(!today){ const k = photoTagKey(m); if(k) take(m[k]); }
       // 붙어 있는 사진의 번호만 — 「방금 것 취소」로 뺀 사진의 기록(photoMeta)이 남아 있어도 세지 않는다
-      if(m.photoMeta && m.photos) m.photos.forEach(ph=>{ const x = m.photoMeta[photoKey(ph)]; if(x) take(x.no); });
+      if(m.photoMeta && m.photos) m.photos.forEach(ph=>{ const x = m.photoMeta[photoKey(ph)]; if(x && (!today || (x.at && dayOf(x.at) === today))) take(x.no); });
     }));
     return max;
   }
@@ -15974,7 +15977,7 @@
     if(!window.StampCam || !StampCam.setNext) return null;
     const p = StampCam.peek();
     if(p.sameOn) return null;                 // 「같은 번호 여러 장」 중에는 손대지 않는다
-    const max = projectMaxPhotoNumber();
+    const max = projectMaxPhotoNumber(p.dailyReset && StampCam.today ? StampCam.today() : null);
     const target = max > 0 ? max + 1 : (p.start || 1);
     let owner = null;
     try{ owner = JSON.parse(localStorage.getItem(STAMP_OWNER_KEY) || 'null'); }catch(err){}
